@@ -1,0 +1,18 @@
+{
+  "name": "Virtual Bookshelf",
+  "short_name": "Bookshelf",
+  "description": "Build a visual library: search Open Library, shelve your books, and arrange a bookcase rendered in 3D.",
+  "start_url": "/VirtualBookshelf/",
+  "scope": "/VirtualBookshelf/",
+  "display": "standalone",
+  "background_color": "#f6f1e7",
+  "theme_color": "#f6f1e7",
+  "icons": [
+    {
+      "src": "/VirtualBookshelf/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

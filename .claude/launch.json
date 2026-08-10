@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "virtualbookshelf",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--", "--port", "3150", "--strictPort"],
+      "port": 3150,
+      "url": "http://localhost:3150"
+    }
+  ]
+}

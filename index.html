@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!--
+      `minimum-scale=1` stops the page being pinched out *below* its layout width,
+      which would leave the sticky header spanning only the layout viewport while
+      the visible area is wider. Zooming IN is deliberately untouched — there is no
+      `maximum-scale` and no `user-scalable=no`, so magnifying still works.
+    -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover" />
+
+    <title>Virtual Bookshelf — Build your library, spine by spine</title>
+    <meta
+      name="description"
+      content="A bookshelf you can actually see. Search Open Library, and every book you add gets a generated spine sized by its page count and coloured by its subject. Arrange your shelves by hand. Everything stays in your browser."
+    />
+    <meta name="author" content="Virtual Bookshelf" />
+    <meta name="theme-color" content="#f6f1e7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#15110d" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="canonical" href="https://www.kidsdc.org/VirtualBookshelf/" />
+
+    <!-- Social -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Virtual Bookshelf" />
+    <meta property="og:title" content="Virtual Bookshelf — Build your library, spine by spine" />
+    <meta
+      property="og:description"
+      content="Search Open Library, shelve what you have read, and arrange a bookcase rendered in 3D. Private by design — your library never leaves your browser."
+    />
+    <meta property="og:url" content="https://www.kidsdc.org/VirtualBookshelf/" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- Icons + PWA -->
+    <link rel="icon" type="image/svg+xml" href="/VirtualBookshelf/favicon.svg" />
+    <link rel="manifest" href="/VirtualBookshelf/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Bookshelf" />
+
+    <!-- Type -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300..700&family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Virtual Bookshelf",
+        "url": "https://www.kidsdc.org/VirtualBookshelf/",
+        "applicationCategory": "LifestyleApplication",
+        "operatingSystem": "Any",
+        "description": "Build a visual library: search Open Library, shelve your books, and arrange a bookcase rendered in 3D.",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
+    </script>
+
+    <!--
+      GitHub Pages serves 404.html for unknown paths. public/404.html encodes the
+      requested route into the query string; this restores it before React mounts
+      so deep links like /VirtualBookshelf/browse work.
+    -->
+    <script>
+      (function () {
+        var q = window.location.search;
+        if (q.indexOf("?/") === 0) {
+          var route = q
+            .slice(2)
+            .split("&")
+            .map(function (s) {
+              return s.replace(/~and~/g, "&");
+            })
+            .join("?");
+          window.history.replaceState(null, "", window.location.pathname.replace(/\/$/, "") + "/" + route + window.location.hash);
+        }
+      })();
+    </script>
+
+    <!--
+      Theme must be applied before first paint or the page flashes light while
+      React boots. Mirrors the resolution order in @/lib/settings.
+    -->
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem("vb.settings");
+          var theme = stored ? JSON.parse(stored).theme : "system";
+          var dark = theme === "dark" || (theme !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          if (dark) document.documentElement.classList.add("dark");
+        } catch (e) {
+          /* corrupt or unavailable storage just means the default theme */
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>
+      <div style="font-family: system-ui; padding: 3rem; max-width: 34rem; margin: 0 auto; color: #2a2118">
+        <h1>Virtual Bookshelf</h1>
+        <p>Virtual Bookshelf renders your library in 3D and needs JavaScript enabled to run.</p>
+      </div>
+    </noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,530 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ------------------------------------------------------------------ *
+ * Virtual Bookshelf design tokens
+ *
+ * The room, not the object. Light theme is a bright reading room —
+ * aged paper, cream, ink, brass. Dark theme is the same room at night,
+ * lit by one lamp. Never pure black, never pure white.
+ *
+ * The bookcase itself is wood in BOTH themes: furniture does not invert.
+ * The --wood-* tokens only dim, as if the light went down.
+ * ------------------------------------------------------------------ */
+
+:root {
+  /* Surfaces */
+  --bg: #f6f1e7;
+  --bg-sunk: #ece4d5;
+  --surface: #fffcf6;
+  --surface-2: #f4eddf;
+  --surface-3: #eae0cd;
+  --overlay: 42 33 24;
+
+  /* Ink */
+  --ink: #2a2118;
+  --ink-soft: #55483b;
+  --ink-muted: #877a6a;
+  --ink-faint: #b0a493;
+
+  /* Lines */
+  --line: #e3d9c6;
+  --line-strong: #d2c4aa;
+
+  /* Brand */
+  --walnut: #5a3d29;
+  --oak: #8a6242;
+  --brass: #b8873a;
+  --gilt: #d9b45e;
+  --inkblue: #2c3e5c;
+  --moss: #5f7a5b;
+  --clay: #a8503f;
+  --plum: #6b4160;
+
+  /* Roles */
+  --primary: var(--walnut);
+  --primary-ink: #f8f2e7;
+  --accent: var(--brass);
+  --accent-ink: #fffaf0;
+  --ring: #b8873a;
+
+  /* The bookcase — daylight */
+  --wood-face: #8a6242;
+  --wood-top: #a97c55;
+  --wood-edge: #6e4a30;
+  --wood-back: #4a3324;
+  --wood-back-2: #5d4230;
+  --room-light: 255 250 240;
+
+  /* Elevation — brown-tinted, never neutral gray */
+  --shadow-xs: 0 1px 2px 0 rgb(42 33 24 / 0.05);
+  --shadow-sm: 0 1px 3px 0 rgb(42 33 24 / 0.08), 0 1px 2px -1px rgb(42 33 24 / 0.05);
+  --shadow-md: 0 4px 14px -3px rgb(42 33 24 / 0.11), 0 2px 6px -3px rgb(42 33 24 / 0.07);
+  --shadow-lg: 0 12px 32px -8px rgb(42 33 24 / 0.16), 0 4px 12px -6px rgb(42 33 24 / 0.09);
+  --shadow-xl: 0 28px 60px -18px rgb(42 33 24 / 0.24), 0 8px 20px -12px rgb(42 33 24 / 0.12);
+
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #15110d;
+  --bg-sunk: #0f0c09;
+  --surface: #1e1811;
+  --surface-2: #2a221a;
+  --surface-3: #362c21;
+  --overlay: 6 5 3;
+
+  --ink: #f3ebdc;
+  --ink-soft: #d5c8b4;
+  --ink-muted: #9e8f7a;
+  --ink-faint: #776a59;
+
+  --line: #33291f;
+  --line-strong: #453829;
+
+  --walnut: #c9a882;
+  --oak: #a97c55;
+  --brass: #d9a94e;
+  --gilt: #e9c775;
+  --inkblue: #7d9bc4;
+  --moss: #8fae86;
+  --clay: #d1735c;
+  --plum: #b083a2;
+
+  --primary: #efe3cf;
+  --primary-ink: #221a12;
+  --accent: #d9a94e;
+  --accent-ink: #241804;
+  --ring: #d9a94e;
+
+  /* The bookcase — lamplight. Dimmer wood, warmer highlight. */
+  --wood-face: #5c412c;
+  --wood-top: #74553a;
+  --wood-edge: #43301f;
+  --wood-back: #241a12;
+  --wood-back-2: #33251a;
+  --room-light: 255 226 170;
+
+  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.35);
+  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.45), 0 1px 2px -1px rgb(0 0 0 / 0.3);
+  --shadow-md: 0 4px 14px -3px rgb(0 0 0 / 0.5), 0 2px 6px -3px rgb(0 0 0 / 0.32);
+  --shadow-lg: 0 12px 32px -8px rgb(0 0 0 / 0.6), 0 4px 12px -6px rgb(0 0 0 / 0.38);
+  --shadow-xl: 0 28px 60px -18px rgb(0 0 0 / 0.75), 0 8px 20px -12px rgb(0 0 0 / 0.45);
+
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-sunk: var(--bg-sunk);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-faint: var(--ink-faint);
+
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+
+  --color-walnut: var(--walnut);
+  --color-oak: var(--oak);
+  --color-brass: var(--brass);
+  --color-gilt: var(--gilt);
+  --color-inkblue: var(--inkblue);
+  --color-moss: var(--moss);
+  --color-clay: var(--clay);
+  --color-plum: var(--plum);
+
+  --color-primary: var(--primary);
+  --color-primary-ink: var(--primary-ink);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-ring: var(--ring);
+
+  --color-wood-face: var(--wood-face);
+  --color-wood-top: var(--wood-top);
+  --color-wood-edge: var(--wood-edge);
+  --color-wood-back: var(--wood-back);
+
+  --radius-card: 1.25rem;
+  --radius-xl2: 1.75rem;
+
+  --shadow-xs: var(--shadow-xs);
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+  --shadow-xl: var(--shadow-xl);
+
+  --font-display: "Fraunces", ui-serif, Georgia, serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* ------------------------------------------------------------------ *
+ * Base
+ * ------------------------------------------------------------------ */
+
+@layer base {
+  * {
+    border-color: var(--line);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    /* The bookcase pans horizontally inside its own scroller; the page never does. */
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  /* Only suppress the ring for pointer users — keyboard focus must stay visible. */
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--accent) 30%, transparent);
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * Utilities
+ * ------------------------------------------------------------------ */
+
+@utility grain {
+  /* Paper tooth. feTurbulence is cheap here because it rasterises once. */
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.035;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+}
+
+.dark .grain::after {
+  mix-blend-mode: overlay;
+  opacity: 0.05;
+}
+
+@utility lift {
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lg);
+  }
+}
+
+@utility press {
+  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+  &:active {
+    transform: scale(0.97);
+  }
+}
+
+@utility glass {
+  background-color: color-mix(in oklab, var(--surface) 78%, transparent);
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility skeleton {
+  border-radius: 0.75rem;
+  background: linear-gradient(
+    90deg,
+    var(--surface-2) 25%,
+    color-mix(in oklab, var(--surface-3) 70%, var(--surface-2)) 37%,
+    var(--surface-2) 63%
+  );
+  background-size: 400% 100%;
+  animation: shimmer 1.4s ease infinite;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0 50%;
+  }
+}
+
+@utility text-balance {
+  text-wrap: balance;
+}
+
+@utility text-pretty {
+  text-wrap: pretty;
+}
+
+/* ------------------------------------------------------------------ *
+ * The bookcase — 3D scene primitives
+ *
+ * `preserve-3d` must be unbroken from the scene root down to each face,
+ * so every wrapper in that chain carries it. Any ancestor with `overflow`
+ * other than visible, a filter, or opacity < 1 flattens the subtree — the
+ * scroller therefore sits ABOVE .scene, never inside it.
+ * ------------------------------------------------------------------ */
+
+@utility scene {
+  perspective: 2400px;
+  perspective-origin: 50% 38%;
+  transform-style: preserve-3d;
+}
+
+@utility preserve-3d {
+  transform-style: preserve-3d;
+}
+
+@utility flat-back {
+  backface-visibility: hidden;
+}
+
+/* A book's 3D box. `--book-back` (set per book, since every book has its own
+   depth) pushes the box back so its front face lands on z = 0. Hover and
+   keyboard focus tip it out of the shelf, pivoting where it meets the board. */
+.book-box {
+  transform: translateZ(var(--book-back, 0));
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.book-lively:hover .book-box,
+.book-lively:focus-visible .book-box {
+  transform: translateZ(var(--book-back, 0)) translateZ(22px) rotateX(-7deg);
+}
+
+/* Wood grain, drawn with repeating gradients rather than an image so it
+   tints with the theme and costs nothing to download. */
+@utility wood {
+  background-color: var(--wood-face);
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgb(0 0 0 / 0.07) 0px,
+      rgb(0 0 0 / 0.07) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgb(255 255 255 / 0.05) 0px,
+      rgb(255 255 255 / 0.05) 2px,
+      transparent 2px,
+      transparent 11px
+    ),
+    linear-gradient(180deg, rgb(255 255 255 / 0.1), transparent 40%, rgb(0 0 0 / 0.18));
+}
+
+/* The top surface of a shelf board.
+ *
+ * Gradient direction matters and is easy to get backwards. This element is laid
+ * out flat and then rotated with `rotateX(90deg)`, which swings its BOTTOM edge
+ * towards the viewer — so 0% is the far edge against the back panel and 100% is
+ * the front edge of the board. Light therefore has to run dark-to-light, or
+ * every shelf gets a bright rim where it meets the back of the case. */
+@utility wood-top {
+  background-color: var(--wood-top);
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgb(0 0 0 / 0.06) 0px,
+      rgb(0 0 0 / 0.06) 1px,
+      transparent 1px,
+      transparent 5px
+    ),
+    linear-gradient(180deg, rgb(0 0 0 / 0.42) 0%, rgb(0 0 0 / 0.12) 55%, rgb(255 255 255 / 0.14) 100%);
+}
+
+/* ------------------------------------------------------------------ *
+ * Sheet
+ *
+ * Built on native <dialog>, which gives focus trapping, Esc-to-close and
+ * top-layer stacking for free — no focus-trap library, and nothing can
+ * paint over it. Entry/exit animate with `allow-discrete` so `display`
+ * and `overlay` stay transitionable.
+ * ------------------------------------------------------------------ */
+
+.sheet {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  /* Bottom sheet on phones. */
+  margin: auto auto 0;
+  opacity: 0;
+  translate: 0 100%;
+  transition:
+    opacity 200ms ease,
+    translate 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    display 280ms allow-discrete,
+    overlay 280ms allow-discrete;
+}
+
+.sheet[open] {
+  opacity: 1;
+  translate: 0 0;
+}
+
+@starting-style {
+  .sheet[open] {
+    opacity: 0;
+    translate: 0 100%;
+  }
+}
+
+.sheet::backdrop {
+  background: rgb(var(--overlay) / 0.55);
+  backdrop-filter: blur(3px);
+  opacity: 0;
+  transition:
+    opacity 220ms ease,
+    display 220ms allow-discrete,
+    overlay 220ms allow-discrete;
+}
+
+.sheet[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  .sheet[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+@media (min-width: 640px) {
+  /* Centred dialog from tablet up. */
+  .sheet {
+    margin: auto;
+    width: auto;
+    translate: 0 12px;
+    scale: 0.98;
+    transition:
+      opacity 180ms ease,
+      translate 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      scale 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      display 240ms allow-discrete,
+      overlay 240ms allow-discrete;
+  }
+
+  .sheet[open] {
+    translate: 0 0;
+    scale: 1;
+  }
+
+  @starting-style {
+    .sheet[open] {
+      opacity: 0;
+      translate: 0 12px;
+      scale: 0.98;
+    }
+  }
+}
+
+/* A modal <dialog> does not lock the page behind it on its own. */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+/* ------------------------------------------------------------------ *
+ * Toasts
+ * ------------------------------------------------------------------ */
+
+/* The toast region is a popover so it can reach the top layer (see Toast.tsx).
+   That brings a UA stylesheet with it — a centred, bordered, opaque box — all of
+   which has to be undone to leave a transparent full-width strip. */
+.toast-layer:popover-open {
+  inset: auto 0 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  padding: 1rem;
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  background: transparent;
+  overflow: visible;
+}
+
+/* Both ends are declared explicitly. With only a `from` keyframe and
+   `fill-mode: both`, the forwards fill has no 100% keyframe to hold and the
+   toast was staying at opacity 0 — animating, but invisible the whole way. */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+
+.toast {
+  animation: toast-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.toast-leaving {
+  animation: toast-out 200ms ease forwards;
+}
+
+/* ------------------------------------------------------------------ *
+ * Motion
+ *
+ * Everything decorative stops. Framer Motion reads the same query, so
+ * entrances and layout animations fall back to instant there too.
+ * ------------------------------------------------------------------ */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

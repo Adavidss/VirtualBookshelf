@@ -1,0 +1,70 @@
+# Virtual Bookshelf
+
+A bookshelf you can actually look at. Search Open Library for a book you own, and
+it arrives on the shelf as a **generated spine** — thickness from its page count,
+height from the format its subjects imply, colour from its genre. Arrange the
+shelves by hand.
+
+Live at **[kidsdc.org/VirtualBookshelf](https://www.kidsdc.org/VirtualBookshelf/)**.
+
+## What it does
+
+- **A bookcase rendered in CSS 3D.** Books are real DOM elements with three faces
+  (spine, page block, board edge) in a shared 3D space. Spine text is real text —
+  selectable, searchable, screen-readable, and sharp at any zoom.
+- **Every spine is drawn, not photographed.** See [the spine generator](src/lib/spine.ts).
+- **Named shelves you arrange.** Drag a book along a shelf or onto another one.
+  Books tip out when you point at them, and lean into the gap at the end of a
+  loose shelf.
+- **Open Library for everything factual.** Titles, authors, years, page counts,
+  subjects, covers and descriptions. Keyless and CORS-open, so there is no
+  backend and no API key.
+- **Local only.** The library lives in `localStorage`. Nothing is uploaded.
+  Export to JSON or CSV from Settings.
+
+## How a spine is decided
+
+Everything is derived from the book's own metadata, and everything random is
+drawn from a hash of the book's identity — so a book looks the same forever, on
+every device.
+
+| Property | Comes from |
+| --- | --- |
+| Thickness | Median page count across editions, on a square-root curve |
+| Height | The format its genre implies, plus a hashed jitter |
+| Colour | Genre, classified from the subject list; hue varies within the genre's range |
+| Binding style | Hashed: plain, banded, ruled, label, blocked, or crest |
+| Texture | Hashed: cloth, leather, or paper |
+| Type size | Fitted to the spine — shrunk to fit before anything is truncated |
+
+Genre classification matches **whole words**, not substrings. This matters more
+than it sounds: `"war"` is inside `"award"`, so every Hugo and Nebula winner was
+briefly filed under History, and `"logic"` is inside `"biological"`, which sent
+*Silent Spring* to Philosophy.
+
+## Running it
+
+```bash
+npm install && npm run dev
+```
+
+Dev server on port 3150. `npm run build` typechecks and builds; `npm run lint`
+runs oxlint.
+
+## Deployment
+
+Pushing to `main` builds and publishes to GitHub Pages via
+[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml). The site is a
+project site under `/VirtualBookshelf/`, so `vite.config.ts` sets `base` and
+`public/404.html` restores deep links.
+
+## Conventions
+
+See [CONVENTIONS.md](CONVENTIONS.md) before writing a component.
+
+## Attribution
+
+Book records, subjects and cover images come from
+[Open Library](https://openlibrary.org), a project of the Internet Archive.
+No rating, blurb or fact about a book is ever invented — where Open Library has
+nothing, the app shows nothing.

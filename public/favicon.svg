@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Three books on a shelf">
+  <rect width="64" height="64" rx="14" fill="#2f2118" />
+  <!-- three spines of different heights, sitting on a shelf board -->
+  <rect x="13" y="16" width="9" height="30" rx="1.5" fill="#c8703a" />
+  <rect x="24" y="12" width="8" height="34" rx="1.5" fill="#e0c07a" />
+  <rect x="34" y="19" width="10" height="27" rx="1.5" fill="#6f8f76" />
+  <rect x="46" y="14" width="6" height="32" rx="1.5" fill="#a8503f" />
+  <!-- gilt rules on the tallest spine -->
+  <rect x="25" y="17" width="6" height="1.4" fill="#2f2118" opacity="0.55" />
+  <rect x="25" y="40" width="6" height="1.4" fill="#2f2118" opacity="0.55" />
+  <!-- shelf board -->
+  <rect x="8" y="46" width="48" height="5" rx="1.5" fill="#8a6242" />
+  <rect x="8" y="46" width="48" height="1.6" rx="0.8" fill="#a97c55" />
+</svg>
