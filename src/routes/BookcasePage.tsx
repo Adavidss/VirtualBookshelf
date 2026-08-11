@@ -23,6 +23,7 @@ const ZOOMS: { value: ZoomLevel; label: string }[] = [
   { value: "near", label: "Near" },
   { value: "mid", label: "Mid" },
   { value: "far", label: "Far" },
+  { value: "all", label: "All" },
 ];
 
 const BookcasePage = () => {
@@ -224,7 +225,12 @@ const BookcasePage = () => {
           </div>
 
           <p className="mt-3 text-pretty text-center text-xs leading-relaxed text-ink-muted">
-            {!editable ? (
+            {settings.zoom === "all" ? (
+              <>
+                The whole library on one screen, sized to fit. Switch to{" "}
+                <strong className="font-medium text-ink-soft">Near</strong> to read the spines.
+              </>
+            ) : !editable ? (
               <>
                 Grouped by {groupMode === "status" ? "reading status" : "genre"}, which the books sort themselves into.
                 Switch to <strong className="font-medium text-ink-soft">Shelves</strong> to rearrange them by hand.

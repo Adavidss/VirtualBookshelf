@@ -16,20 +16,124 @@ export interface CaseMetrics {
   lift: number;
 }
 
+export const SIDE_WIDTH = 16;
+export const TOP_THICKNESS = 20;
+
+/** Below this the rails shrink to a sliver and drop their controls. */
+export const COMPACT_RAIL_BELOW = 0.16;
+const RAIL_FULL = 32;
+const RAIL_COMPACT = 16;
+
+export const railHeight = (scale: number) => (scale < COMPACT_RAIL_BELOW ? RAIL_COMPACT : RAIL_FULL);
+
 /**
  * The case is drawn in real pixels rather than scaled with a CSS transform,
  * because `transform: scale()` on the perspective child would distort the
- * projection and blur the type. Every dimension is therefore derived here and
- * the floors keep the furniture from collapsing at the smallest zoom.
+ * projection and blur the type. Every dimension is therefore derived here.
+ *
+ * The floors are small on purpose. Anything larger stops the case shrinking
+ * once the scale drops far enough, which silently caps how much of a library
+ * the "all" view can ever fit — the furniture would keep its size while only
+ * the books got smaller.
  */
 export const caseMetrics = (scale: number): CaseMetrics => ({
   scale,
-  board: Math.max(5, Math.round(22 * scale)),
-  depth: Math.max(30, Math.round(140 * scale)),
-  padding: Math.max(7, Math.round(18 * scale)),
-  headroom: Math.max(5, Math.round(26 * scale)),
+  board: Math.max(2, Math.round(22 * scale)),
+  depth: Math.max(10, Math.round(140 * scale)),
+  padding: Math.max(3, Math.round(18 * scale)),
+  headroom: Math.max(2, Math.round(26 * scale)),
   lift: Math.max(5, Math.round(22 * scale)),
 });
+
+/** Scales a spine's geometry without touching the palette or the treatment. */
+export const scaleDesign = (design: SpineDesign, scale: number): SpineDesign => {
+  if (scale === 1) return design;
+  const thickness = Math.max(2, Math.round(design.thickness * scale));
+  return {
+    ...design,
+    thickness,
+    height: Math.max(8, Math.round(design.height * scale)),
+    narrow: thickness < 24,
+    hairline: thickness < 18,
+  };
+};
+
+/** Shared by the renderer and the fitter, so a measured row is a real row. */
+export const rowOpening = (tallest: number, metrics: CaseMetrics) =>
+  Math.max(Math.round(46 * metrics.scale) + metrics.headroom, tallest + metrics.headroom);
+
+const availableWidthFor = (frameWidth: number, metrics: CaseMetrics) =>
+  Math.max(20, frameWidth - SIDE_WIDTH * 2 - metrics.padding * 2);
+
+/**
+ * How tall the whole case would be at a given scale. Simulates the same greedy
+ * packing the renderer does rather than estimating from an average width, which
+ * is what lets the fitter below be exact instead of approximately right.
+ */
+export const measureCaseHeight = (
+  sections: { books: Book[] }[],
+  baseDesigns: Map<string, SpineDesign>,
+  scale: number,
+  frameWidth: number
+) => {
+  const metrics = caseMetrics(scale);
+  const available = availableWidthFor(frameWidth, metrics);
+  const rail = railHeight(scale);
+  let total = TOP_THICKNESS;
+
+  for (const section of sections) {
+    total += rail;
+    let used = 0;
+    let tallest = 0;
+    let placed = 0;
+
+    for (const book of section.books) {
+      const base = baseDesigns.get(book.id);
+      if (!base) continue;
+      const design = scaleDesign(base, scale);
+      const width = bookWidth(design, Boolean(book.spine?.faceOut));
+      if (used > 0 && used + width > available) {
+        total += rowOpening(tallest, metrics) + metrics.board;
+        used = 0;
+        tallest = 0;
+      }
+      used += width;
+      tallest = Math.max(tallest, design.height);
+      placed += 1;
+    }
+
+    if (used > 0) total += rowOpening(tallest, metrics) + metrics.board;
+    else if (placed === 0) total += 48;
+  }
+
+  return total;
+};
+
+const MIN_FIT_SCALE = 0.05;
+
+/**
+ * The largest scale at which the whole case fits `targetHeight`. Binary search
+ * rather than algebra: row count is a step function of the scale, so the height
+ * curve has corners that a closed-form solution would sit on the wrong side of.
+ */
+export const fitScale = (
+  sections: { books: Book[] }[],
+  baseDesigns: Map<string, SpineDesign>,
+  frameWidth: number,
+  targetHeight: number
+) => {
+  if (frameWidth <= 0 || targetHeight <= 0) return MIN_FIT_SCALE;
+  if (measureCaseHeight(sections, baseDesigns, 1, frameWidth) <= targetHeight) return 1;
+
+  let low = MIN_FIT_SCALE;
+  let high = 1;
+  for (let i = 0; i < 22; i += 1) {
+    const mid = (low + high) / 2;
+    if (measureCaseHeight(sections, baseDesigns, mid, frameWidth) <= targetHeight) low = mid;
+    else high = mid;
+  }
+  return low;
+};
 
 /** Greedy line-break over the books: fill a row, then start the next. */
 export const packRows = <T,>(items: T[], widthOf: (item: T) => number, maxWidth: number): T[][] => {
@@ -95,7 +199,8 @@ export const Section = ({
   // A book being dragged is in the air, so it neither occupies a slot nor
   // affects how the rest of the shelf packs.
   const standing = section.books.filter((book) => book.id !== drag?.bookId);
-  const rows = packRows(standing, widthOf, Math.max(40, availableWidth));
+  const rows = packRows(standing, widthOf, Math.max(20, availableWidth));
+  const compact = metrics.scale < COMPACT_RAIL_BELOW;
 
   let cursor = 0;
   const rowStarts = rows.map((row) => {
@@ -106,13 +211,20 @@ export const Section = ({
 
   return (
     <section aria-label={section.name} style={{ transformStyle: "preserve-3d" }}>
-      {/* Label rail across the case. */}
+      {/* Label rail across the case. Compact once the case is small enough that
+          a full-height rail would cost more room than the books it labels. */}
       <div
-        className="relative flex items-center gap-2 border-y border-black/25 bg-black/25 py-1.5"
-        style={{ paddingLeft: metrics.padding, paddingRight: metrics.padding }}
+        className={cn(
+          "relative flex items-center gap-2 border-y border-black/25 bg-black/25",
+          compact ? "py-0.5" : "py-1.5"
+        )}
+        style={{ paddingLeft: metrics.padding, paddingRight: metrics.padding, height: railHeight(metrics.scale) }}
       >
         <h2
-          className="rounded-[3px] px-2 py-[3px] text-[10px] font-semibold tracking-[0.16em] uppercase"
+          className={cn(
+            "rounded-[3px] font-semibold tracking-[0.16em] uppercase",
+            compact ? "px-1 py-0 text-[7px]" : "px-2 py-[3px] text-[10px]"
+          )}
           style={{
             background: "linear-gradient(180deg, oklch(0.82 0.1 88), oklch(0.68 0.1 84))",
             color: "oklch(0.28 0.04 80)",
@@ -121,9 +233,11 @@ export const Section = ({
         >
           {section.name}
         </h2>
-        <span className="text-[10px] font-medium text-white/45">{pluralize(section.books.length, "book")}</span>
+        <span className={cn("font-medium text-white/45", compact ? "text-[7px]" : "text-[10px]")}>
+          {pluralize(section.books.length, "book")}
+        </span>
 
-        {section.editable ? (
+        {section.editable && !compact ? (
           <div className="ml-auto flex items-center gap-1">
             <button
               type="button"
@@ -221,7 +335,7 @@ const Row = ({
   if (books.length === 0) return null;
 
   const tallest = books.reduce((max, book) => Math.max(max, designs.get(book.id)?.height ?? 0), 0);
-  const opening = Math.max(Math.round(46 * metrics.scale) + metrics.headroom, tallest + metrics.headroom);
+  const opening = rowOpening(tallest, metrics);
 
   const used = books.reduce((total, book) => {
     const design = designs.get(book.id);

@@ -6,11 +6,12 @@ import type { Section as SectionModel } from "@/lib/sections";
 import { designSpine, type SpineDesign } from "@/lib/spine";
 import { useShelfDrag } from "@/lib/useShelfDrag";
 import { BookSpine } from "@/components/shelf/BookSpine";
-import { Section, caseMetrics } from "@/components/shelf/Section";
+import { SIDE_WIDTH, Section, TOP_THICKNESS, caseMetrics, fitScale, scaleDesign } from "@/components/shelf/Section";
 import { clamp } from "@/lib/utils";
 
-const SIDE_WIDTH = 16;
-const TOP_THICKNESS = 20;
+/** The sticky header, the hint line under the case, and the tab bar below it. */
+const HEADER_HEIGHT = 56;
+const CHROME_BELOW_CASE = 132;
 
 interface BookcaseProps {
   sections: SectionModel[];
@@ -26,19 +27,6 @@ interface BookcaseProps {
   onSectionMenu: (sectionId: string) => void;
   onMoveBook: (bookId: string, toSectionId: string, toIndex: number) => void;
 }
-
-/** Scales a spine's geometry without touching the palette or the treatment. */
-const scaleDesign = (design: SpineDesign, scale: number): SpineDesign => {
-  if (scale === 1) return design;
-  const thickness = Math.max(4, Math.round(design.thickness * scale));
-  return {
-    ...design,
-    thickness,
-    height: Math.max(20, Math.round(design.height * scale)),
-    narrow: thickness < 24,
-    hairline: thickness < 18,
-  };
-};
 
 export const Bookcase = ({
   sections,
@@ -59,22 +47,55 @@ export const Bookcase = ({
   const [announcement, setAnnouncement] = useState("");
   const refocus = useRef<string | null>(null);
 
-  const scale = ZOOM_SCALE[zoom];
+  const [fitHeight, setFitHeight] = useState(0);
+
+  const baseDesigns = useMemo(() => {
+    const map = new Map<string, SpineDesign>();
+    for (const book of Object.values(books)) map.set(book.id, designSpine(book));
+    return map;
+  }, [books]);
+
+  // "all" has no fixed scale: solve for the largest one whose whole case still
+  // fits the screen. Everything else is a fixed step.
+  const scale = useMemo(() => {
+    if (zoom !== "all") return ZOOM_SCALE[zoom];
+    if (frameWidth <= 0 || fitHeight <= 0) return ZOOM_SCALE.far;
+    return fitScale(sections, baseDesigns, frameWidth, fitHeight);
+  }, [zoom, frameWidth, fitHeight, sections, baseDesigns]);
+
   const metrics = useMemo(() => caseMetrics(scale), [scale]);
 
   const designs = useMemo(() => {
     const map = new Map<string, SpineDesign>();
-    for (const book of Object.values(books)) map.set(book.id, scaleDesign(designSpine(book), scale));
+    for (const [id, design] of baseDesigns) map.set(id, scaleDesign(design, scale));
     return map;
-  }, [books, scale]);
+  }, [baseDesigns, scale]);
 
   useLayoutEffect(() => {
     const element = frameRef.current;
     if (!element) return;
-    const observer = new ResizeObserver(([entry]) => setFrameWidth(entry.contentRect.width));
+
+    const measure = () => {
+      setFrameWidth(element.clientWidth);
+      /*
+       * Fit to the screen, not to the gap under the page header. Targeting the
+       * space below the header left only ~330px on a phone, and with 16 genre
+       * sections the label rails alone ate most of it — the fitter hit its
+       * floor and the case overflowed anyway. Sizing to the viewport means the
+       * whole case is on screen together once you scroll it into view, which is
+       * what "see it all at once" actually asks for.
+       */
+      setFitHeight(Math.max(220, window.innerHeight - HEADER_HEIGHT - CHROME_BELOW_CASE));
+    };
+
+    const observer = new ResizeObserver(measure);
     observer.observe(element);
-    setFrameWidth(element.clientWidth);
-    return () => observer.disconnect();
+    measure();
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
   }, []);
 
   // Books wrap to fit rather than running off the side, so the case never

@@ -61,8 +61,12 @@ export type Theme = "light" | "dark" | "system";
 /** How the bookcase is divided into sections. */
 export type GroupMode = "shelves" | "status" | "genre";
 
-/** How far back you are standing from the case. */
-export type ZoomLevel = "near" | "mid" | "far";
+/**
+ * How far back you are standing from the case. "all" has no fixed scale — the
+ * case solves for whatever makes the entire library fit the screen, so it keeps
+ * working whether there are 40 books or 4000.
+ */
+export type ZoomLevel = "near" | "mid" | "far" | "all";
 
 /**
  * Far is calibrated, not guessed. On a 375px phone a section has ~297px of
@@ -72,7 +76,7 @@ export type ZoomLevel = "near" | "mid" | "far";
  * At the previous 0.32 the same library needed 13 rows and ran to 1145px, so
  * "see it all at once" quietly became "scroll a bit".
  */
-export const ZOOM_SCALE: Record<ZoomLevel, number> = {
+export const ZOOM_SCALE: Record<Exclude<ZoomLevel, "all">, number> = {
   near: 1,
   mid: 0.55,
   far: 0.22,

@@ -55,6 +55,13 @@ Utilities: `grain`, `lift`, `press`, `glass`, `no-scrollbar`, `skeleton`, `text-
    boards.
 7. **The case never scrolls sideways.** Sections pack their books into rows that fit the frame
    (`packRows`), each row getting its own board. Seeing the whole library at once is the point.
+8. **`measureCaseHeight` must stay in step with what `Section` renders.** The `All` zoom binary
+   searches it to find a scale that fits, so if the renderer and the measurer disagree about a
+   row's height the fit is silently wrong. `rowOpening` and `railHeight` are shared for exactly
+   this reason — do not inline either of them.
+9. **Metric floors stay small.** `caseMetrics` floors that look harmless cap how far the case can
+   shrink, which quietly limits how much `All` can ever fit: the furniture stops shrinking while
+   only the books carry on.
 
 ## Components that already exist
 
