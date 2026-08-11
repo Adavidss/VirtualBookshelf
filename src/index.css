@@ -206,6 +206,28 @@
   ::selection {
     background: color-mix(in oklab, var(--accent) 30%, transparent);
   }
+
+  /* Kills the double-tap-to-zoom delay on iOS without disabling pinch zoom. */
+  button,
+  a,
+  label,
+  input,
+  select,
+  textarea,
+  [role="button"],
+  [role="radio"],
+  [role="switch"] {
+    touch-action: manipulation;
+  }
+}
+
+/* In arrange mode a book has to own the whole touch stream, or the browser
+   starts panning the shelf the moment a drag begins. Two classes beat the
+   single-element selector above, so this wins without !important. Outside
+   arrange mode books stay pannable, which is the only way to scroll a shelf
+   that is wall-to-wall books. */
+.arranging .book {
+  touch-action: none;
 }
 
 /* ------------------------------------------------------------------ *

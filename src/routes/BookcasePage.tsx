@@ -10,7 +10,7 @@ import { ShelfMenuSheet } from "@/components/shelf/ShelfMenuSheet";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { EmptyState, useDocumentMeta } from "@/components/shared/Page";
-import { cn, pluralize } from "@/lib/utils";
+import { pluralize } from "@/lib/utils";
 
 /** Sheets keep their contents while they animate shut. */
 const CLOSE_MS = 320;
@@ -149,6 +149,20 @@ const BookcasePage = () => {
         />
       ) : (
         <>
+          {/* Arrange mode changes what a tap does, so it needs to be visible
+              state rather than just a pressed-looking button. */}
+          {arrangeMode ? (
+            <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-accent/40 bg-accent/10 px-3.5 py-2.5">
+              <p className="text-sm font-medium text-ink">
+                Arranging
+                <span className="ml-2 font-normal text-ink-muted">Drag books to move them.</span>
+              </p>
+              <Button size="xs" variant="accent" onClick={() => setArrangeMode(false)}>
+                Done
+              </Button>
+            </div>
+          ) : null}
+
           <div className="overflow-hidden rounded-card border border-line-strong shadow-xl">
             <Bookcase
               shelves={shelves}
@@ -164,11 +178,22 @@ const BookcasePage = () => {
             />
           </div>
 
-          <p className={cn("mt-3 text-center text-xs leading-relaxed text-ink-muted")}>
-            Drag a book to move it along a shelf or onto another one. With a book focused, hold{" "}
-            <kbd className="rounded border border-line bg-surface-2 px-1 py-0.5 font-sans text-[11px]">Alt</kbd> and use the
-            arrow keys. On a touchscreen, turn on <strong className="font-medium text-ink-soft">Arrange</strong> first —
-            otherwise a swipe scrolls the page.
+          <p className="mt-3 text-pretty text-center text-xs leading-relaxed text-ink-muted">
+            {arrangeMode ? (
+              "Drag a book along its shelf, or onto another one."
+            ) : (
+              <>
+                Tap a book to open it. To rearrange, turn on{" "}
+                <strong className="font-medium text-ink-soft">Arrange</strong>
+                <span className="hidden sm:inline">
+                  {" "}
+                  — or on a keyboard, focus a book and hold{" "}
+                  <kbd className="rounded border border-line bg-surface-2 px-1 py-0.5 font-sans text-[11px]">Alt</kbd> with
+                  the arrow keys
+                </span>
+                .
+              </>
+            )}
           </p>
         </>
       )}

@@ -343,7 +343,12 @@ export interface SpineDesign {
 
 const HEIGHT_MIN = 118;
 const HEIGHT_MAX = 196;
-const THICK_MIN = 12;
+/**
+ * The floor is a touch target, not a design choice. A spine is a tall thin
+ * strip, so it forgives a narrow width — but below about 16px a thin paperback
+ * becomes genuinely hard to hit with a thumb, and this is a phone app first.
+ */
+const THICK_MIN = 16;
 const THICK_MAX = 46;
 
 const oklch = (l: number, c: number, h: number) => `oklch(${l.toFixed(3)} ${c.toFixed(3)} ${((h % 360) + 360) % 360})`;
@@ -411,8 +416,8 @@ export const designSpine = (book: Book): SpineDesign => {
     tracking: rType < 2 ? 0.08 : 0.01,
     // Page blocks are cream, warmer on older books.
     paper: book.firstPublishYear && book.firstPublishYear < 1960 ? "oklch(0.88 0.035 85)" : "oklch(0.93 0.018 90)",
-    narrow: thickness < 22,
-    hairline: thickness < 16,
+    narrow: thickness < 24,
+    hairline: thickness < 18,
   };
 };
 

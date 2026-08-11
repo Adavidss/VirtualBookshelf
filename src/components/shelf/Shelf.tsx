@@ -88,7 +88,7 @@ export const Shelf = ({
         <div
           ref={(element) => registerRow(shelf.id, element)}
           data-shelf-id={shelf.id}
-          className={cn("absolute flex items-end", arrangeMode && "touch-none")}
+          className={cn("absolute flex items-end", arrangeMode && "arranging")}
           style={{
             left: SHELF_PADDING,
             right: SHELF_PADDING,

@@ -19,6 +19,13 @@ const NAV = [
   { to: "/settings", label: "Settings", icon: Settings2, end: false },
 ];
 
+/**
+ * This is a phone app that also runs on a desktop, so navigation lives at the
+ * bottom of the screen where a thumb reaches, and only moves into the header
+ * from `sm` up. Both bars render the same three destinations; the header's copy
+ * is hidden from assistive tech on small screens so the tabs are not announced
+ * twice.
+ */
 export const AppShell = () => (
   <div className="grain flex min-h-dvh flex-col">
     <a
@@ -28,7 +35,7 @@ export const AppShell = () => (
       Skip to content
     </a>
 
-    <header className="glass sticky top-0 z-50 border-b border-line">
+    <header className="glass sticky top-0 z-50 border-b border-line pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-4 px-4 sm:px-6 lg:px-8">
         <NavLink to="/" className="flex items-center gap-2 font-display text-lg tracking-tight">
           <span aria-hidden className="grid size-7 place-items-center rounded-md bg-walnut text-primary-ink">
@@ -37,7 +44,7 @@ export const AppShell = () => (
           Bookshelf
         </NavLink>
 
-        <nav aria-label="Main" className="ml-auto flex items-center gap-1">
+        <nav aria-label="Main" className="ml-auto hidden items-center gap-1 sm:flex">
           {NAV.map((item) => (
             <NavLink
               key={item.to}
@@ -51,22 +58,25 @@ export const AppShell = () => (
               }
             >
               <item.icon className="size-4" aria-hidden />
-              <span className="hidden sm:inline">{item.label}</span>
-              <span className="sr-only sm:hidden">{item.label}</span>
+              {item.label}
             </NavLink>
           ))}
         </nav>
       </div>
     </header>
 
-    <main id="main" className="flex-1">
+    <main
+      id="main"
+      // Clears the fixed tab bar plus the home indicator beneath it.
+      className="flex-1 pb-[calc(4.25rem+env(safe-area-inset-bottom))] sm:pb-0"
+    >
       <Suspense fallback={<PageFallback />}>
         <Outlet />
       </Suspense>
     </main>
 
     <footer className="border-t border-line px-4 py-6 text-center text-xs text-ink-muted sm:px-6">
-      <p>
+      <p className="text-pretty">
         Book data from{" "}
         <a href="https://openlibrary.org" target="_blank" rel="noreferrer" className="text-accent hover:underline">
           Open Library
@@ -74,5 +84,43 @@ export const AppShell = () => (
         . Your library is stored only in this browser.
       </p>
     </footer>
+
+    {/* Thumb-reach navigation. Phones only; the header carries it from sm up. */}
+    <nav
+      aria-label="Main"
+      className="glass fixed inset-x-0 bottom-0 z-50 border-t border-line pb-[env(safe-area-inset-bottom)] sm:hidden"
+    >
+      <ul className="flex items-stretch">
+        {NAV.map((item) => (
+          <li key={item.to} className="flex-1">
+            <NavLink
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) =>
+                cn(
+                  "flex h-[4.25rem] flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors",
+                  isActive ? "text-accent" : "text-ink-muted"
+                )
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "grid h-7 w-12 place-items-center rounded-full transition-colors",
+                      isActive && "bg-accent/15"
+                    )}
+                  >
+                    <item.icon className="size-5" />
+                  </span>
+                  {item.label}
+                </>
+              )}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
   </div>
 );

@@ -1,18 +1,22 @@
 {
   "name": "Virtual Bookshelf",
   "short_name": "Bookshelf",
-  "description": "Build a visual library: search Open Library, shelve your books, and arrange a bookcase rendered in 3D.",
+  "description": "A bookcase rendered in 3D. Shelve what you have read and what you mean to read next.",
+  "id": "/VirtualBookshelf/",
   "start_url": "/VirtualBookshelf/",
   "scope": "/VirtualBookshelf/",
   "display": "standalone",
-  "background_color": "#f6f1e7",
-  "theme_color": "#f6f1e7",
+  "orientation": "portrait",
+  "background_color": "#15110d",
+  "theme_color": "#15110d",
+  "categories": ["books", "lifestyle", "utilities"],
   "icons": [
-    {
-      "src": "/VirtualBookshelf/favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    }
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Browse your library", "url": "/VirtualBookshelf/browse" },
+    { "name": "Settings", "url": "/VirtualBookshelf/settings" }
   ]
 }
