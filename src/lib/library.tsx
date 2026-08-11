@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Book, Library, ReadingStatus, Shelf } from "@/types";
+import { latestSnapshot, requestPersistence, saveSnapshot } from "@/lib/snapshots";
 import { clamp, uid } from "@/lib/utils";
 
 const STORAGE_KEY = "vb.library";
@@ -103,6 +104,12 @@ interface LibraryContextValue {
 
   replaceLibrary: (next: unknown) => void;
   resetLibrary: () => void;
+
+  /** Set once when a wiped localStorage was rebuilt from a restore point. */
+  recovered: number | null;
+  dismissRecovered: () => void;
+  /** False when IndexedDB is unavailable, so restore points are not running. */
+  snapshotsWorking: boolean;
 }
 
 const LibraryContext = createContext<LibraryContextValue | null>(null);
@@ -115,6 +122,22 @@ export const useLibrary = () => {
 
 export const LibraryProvider = ({ children }: { children: ReactNode }) => {
   const [library, setLibrary] = useState<Library>(read);
+  const [recovered, setRecovered] = useState<number | null>(null);
+  const [snapshotsWorking, setSnapshotsWorking] = useState(true);
+
+  /*
+   * Whether the key was missing entirely, captured during render — before the
+   * persist effect below runs and creates it. "Missing" is the signal that
+   * storage was wiped; a deliberate Reset leaves the key present but empty, so
+   * this cannot undo one.
+   */
+  const [bootedWithoutStorage] = useState(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEY) === null;
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     try {
@@ -122,6 +145,41 @@ export const LibraryProvider = ({ children }: { children: ReactNode }) => {
     } catch {
       // Quota exceeded or storage blocked — the session keeps working in memory.
     }
+  }, [library]);
+
+  useEffect(() => {
+    void requestPersistence();
+  }, []);
+
+  // Rebuild from the newest restore point when localStorage came up empty.
+  useEffect(() => {
+    if (!bootedWithoutStorage) return;
+    let cancelled = false;
+
+    void latestSnapshot().then((snapshot) => {
+      if (cancelled || !snapshot || snapshot.books === 0) return;
+      setLibrary(sanitize(snapshot.library));
+      setRecovered(snapshot.books);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [bootedWithoutStorage]);
+
+  // Debounced so a burst of edits writes one restore point once it settles.
+  const lastSnapshot = useRef<string | null>(null);
+  useEffect(() => {
+    if (Object.keys(library.books).length === 0) return;
+    const json = JSON.stringify(library);
+    if (json === lastSnapshot.current) return;
+
+    const timer = setTimeout(() => {
+      lastSnapshot.current = json;
+      void saveSnapshot(library).then((ok) => setSnapshotsWorking(ok));
+    }, 4000);
+
+    return () => clearTimeout(timer);
   }, [library]);
 
   const booksOnShelf = useCallback(
@@ -306,8 +364,13 @@ export const LibraryProvider = ({ children }: { children: ReactNode }) => {
       moveBook,
       replaceLibrary,
       resetLibrary,
+      recovered,
+      dismissRecovered: () => setRecovered(null),
+      snapshotsWorking,
     }),
     [
+      recovered,
+      snapshotsWorking,
       library,
       allBooks,
       booksOnShelf,

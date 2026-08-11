@@ -15,6 +15,66 @@ export const exportJson = (library: Library) => {
   download(`virtual-bookshelf-${stamp()}.json`, JSON.stringify(library, null, 2), "application/json");
 };
 
+const LAST_BACKUP_KEY = "vb.lastBackup";
+
+export const readLastBackup = (): string | null => {
+  try {
+    return localStorage.getItem(LAST_BACKUP_KEY);
+  } catch {
+    return null;
+  }
+};
+
+const markBackedUp = () => {
+  try {
+    localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString());
+  } catch {
+    // Only affects the "last backed up" label.
+  }
+};
+
+export class BackupCancelled extends Error {
+  constructor() {
+    super("Backup cancelled");
+    this.name = "BackupCancelled";
+  }
+}
+
+/**
+ * Writes the library out as a file the phone keeps.
+ *
+ * On iOS this goes through the share sheet, which is the only route to "Save to
+ * Files" or iCloud Drive — and iCloud is the one copy that survives the website
+ * data being cleared, the app being removed from the Home Screen, or a new
+ * phone. Everywhere else it falls back to an ordinary download.
+ *
+ * Must be called straight from a tap: `navigator.share` requires a user
+ * gesture and will reject if it is awaited behind anything else first.
+ */
+export const saveBackupFile = async (library: Library): Promise<"shared" | "downloaded"> => {
+  const name = `virtual-bookshelf-${stamp()}.json`;
+  const json = JSON.stringify(library, null, 2);
+
+  if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+    const file = new File([json], name, { type: "application/json" });
+    if (navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: "Virtual Bookshelf backup" });
+        markBackedUp();
+        return "shared";
+      } catch (error) {
+        // Dismissing the share sheet is a decision, not a failure — falling
+        // back to a download here would drop a file the reader just declined.
+        if (error instanceof DOMException && error.name === "AbortError") throw new BackupCancelled();
+      }
+    }
+  }
+
+  download(name, json, "application/json");
+  markBackedUp();
+  return "downloaded";
+};
+
 const csvCell = (value: string | number | undefined) => {
   const text = value === undefined ? "" : String(value);
   // A title containing a comma, quote or newline has to be quoted, or the

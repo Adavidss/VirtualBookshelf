@@ -27,8 +27,8 @@ Live at **[kidsdc.org/VirtualBookshelf](https://www.kidsdc.org/VirtualBookshelf/
 - **Open Library for everything factual.** Titles, authors, years, page counts,
   subjects, covers and descriptions. Keyless and CORS-open, so there is no
   backend and no API key.
-- **Local only.** The library lives in `localStorage`. Nothing is uploaded.
-  Export to JSON or CSV from Settings.
+- **Local only, with a way out.** The library lives in `localStorage`. Nothing is
+  uploaded. See [Backups](#backups) — this matters more than it sounds on iOS.
 
 ## How a spine is decided
 
@@ -49,6 +49,28 @@ Genre classification matches **whole words**, not substrings. This matters more
 than it sounds: `"war"` is inside `"award"`, so every Hugo and Nebula winner was
 briefly filed under History, and `"logic"` is inside `"biological"`, which sent
 *Silent Spring* to Philosophy.
+
+## Backups
+
+Everything is stored on the device, which means it can be lost. There are two
+layers, and they protect against different things — the distinction is the whole
+point, so the UI states it plainly rather than implying the app is safer than it is.
+
+**Restore points** ([`src/lib/snapshots.ts`](src/lib/snapshots.ts)) are automatic
+copies in IndexedDB, kept roughly hourly, twelve deep. If `localStorage` comes
+back missing on load, the newest one is restored automatically and the reader is
+told. This covers a corrupted value, a failed write, a bad import, an accidental
+delete. It does **not** survive clearing website data — IndexedDB is
+script-writable storage too, so iOS discards both together.
+
+**A backup file** is the only copy that survives a wipe, a new phone, or Safari
+evicting the site's storage. On iOS it goes through the share sheet, so it can
+land in Files or iCloud Drive; elsewhere it downloads. Since it can only be made
+deliberately, Settings shows when the last one happened and the bookcase nudges
+once when a real library has never been backed up.
+
+A deliberate Reset leaves the storage key present but empty, which is what stops
+auto-recovery from undoing it.
 
 ## Running it
 

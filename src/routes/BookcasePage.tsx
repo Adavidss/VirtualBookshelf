@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BookPlus, Hand, LibraryBig, Plus, Sparkles } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { BookPlus, Hand, LibraryBig, Plus, ShieldAlert, Sparkles, X } from "lucide-react";
 import type { GroupMode, ZoomLevel } from "@/types";
 import { useLibrary } from "@/lib/library";
 import { useSettings } from "@/lib/settings";
 import { fetchStarterBooks } from "@/lib/sampleShelf";
+import { readLastBackup } from "@/lib/backup";
 import { GROUP_MODES, buildSections } from "@/lib/sections";
 import { classifyGenre } from "@/lib/spine";
 import { Bookcase } from "@/components/shelf/Bookcase";
@@ -19,6 +21,21 @@ import { pluralize } from "@/lib/utils";
 /** Sheets keep their contents while they animate shut. */
 const CLOSE_MS = 320;
 
+/** Small enough that losing it would not really hurt. */
+const NUDGE_AFTER_BOOKS = 5;
+const NUDGE_SNOOZE_DAYS = 14;
+const NUDGE_KEY = "vb.backupNudgeSnoozed";
+
+const nudgeSnoozed = () => {
+  try {
+    const raw = localStorage.getItem(NUDGE_KEY);
+    if (!raw) return false;
+    return Date.now() - Date.parse(raw) < NUDGE_SNOOZE_DAYS * 86400000;
+  } catch {
+    return false;
+  }
+};
+
 const ZOOMS: { value: ZoomLevel; label: string }[] = [
   { value: "near", label: "Near" },
   { value: "mid", label: "Mid" },
@@ -32,9 +49,21 @@ const BookcasePage = () => {
     "A bookcase rendered in 3D. Every book you add gets a spine sized by its page count and coloured by its subject."
   );
 
-  const { library, shelves, books, allBooks, addShelf, addBook, moveBook } = useLibrary();
+  const { library, shelves, books, allBooks, addShelf, addBook, moveBook, recovered, dismissRecovered } = useLibrary();
   const { settings, update } = useSettings();
   const { toast } = useToast();
+  const navigate = useNavigate();
+
+  // Storage came back empty and a restore point rebuilt it. Worth saying out
+  // loud, because the alternative reading is "the app lost my library".
+  useEffect(() => {
+    if (recovered === null) return;
+    toast(`Recovered ${pluralize(recovered, "book")} from a restore point.`, {
+      tone: "success",
+      action: { label: "Back up", onClick: () => navigate("/settings") },
+    });
+    dismissRecovered();
+  }, [recovered, dismissRecovered, toast, navigate]);
 
   const [addShelfId, setAddShelfId] = useState<string | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -43,6 +72,7 @@ const BookcasePage = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [arrangeMode, setArrangeMode] = useState(false);
   const [loadingSample, setLoadingSample] = useState(false);
+  const [nudgeDismissed, setNudgeDismissed] = useState(false);
 
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => {
@@ -110,6 +140,11 @@ const BookcasePage = () => {
   };
 
   const empty = allBooks.length === 0;
+  const showBackupNudge =
+    !nudgeDismissed &&
+    allBooks.length >= NUDGE_AFTER_BOOKS &&
+    readLastBackup() === null &&
+    !nudgeSnoozed();
   const detailBook = detailId ? (books[detailId] ?? null) : null;
   const menuShelf = menuShelfId ? (shelves.find((shelf) => shelf.id === menuShelfId) ?? null) : null;
 
@@ -192,6 +227,37 @@ const BookcasePage = () => {
               </Button>
             </div>
           </div>
+
+          {showBackupNudge ? (
+            <div className="mb-3 flex items-start gap-3 rounded-xl border border-accent/40 bg-accent/10 px-3.5 py-3">
+              <ShieldAlert className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium">No backup saved yet</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">
+                  Your shelves live only in this browser. Save a file to iCloud Drive and they survive a wipe or a new
+                  phone.{" "}
+                  <Link to="/settings" className="font-medium text-accent underline-offset-2 hover:underline">
+                    Back up now
+                  </Link>
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Dismiss the backup reminder"
+                onClick={() => {
+                  try {
+                    localStorage.setItem(NUDGE_KEY, new Date().toISOString());
+                  } catch {
+                    /* Dismissal just will not stick. */
+                  }
+                  setNudgeDismissed(true);
+                }}
+                className="press -mt-1 -mr-1 grid size-8 shrink-0 place-items-center rounded-lg text-ink-muted transition-colors hover:bg-surface-2 hover:text-ink"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+          ) : null}
 
           {arrangeMode ? (
             <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-accent/40 bg-accent/10 px-3.5 py-2.5">

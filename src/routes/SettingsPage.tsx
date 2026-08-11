@@ -9,6 +9,7 @@ import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/compon
 import { Segmented } from "@/components/ui/Segmented";
 import { Switch } from "@/components/ui/Switch";
 import { useToast } from "@/components/ui/Toast";
+import { BackupCard } from "@/components/shared/BackupCard";
 import { Container, PageHeader, useDocumentMeta } from "@/components/shared/Page";
 import { pluralize } from "@/lib/utils";
 
@@ -72,13 +73,14 @@ const SettingsPage = () => {
           </CardBody>
         </Card>
 
+        <BackupCard />
+
         <Card>
           <CardHeader>
             <CardTitle>Your data</CardTitle>
             <CardDescription>
               {pluralize(allBooks.length, "book")} on {pluralize(shelves.length, "shelf", "shelves")}, held in this
-              browser's local storage. Nothing is uploaded anywhere, which also means clearing site data erases it —
-              export a copy if it matters to you.
+              browser's local storage. Nothing is uploaded anywhere.
             </CardDescription>
           </CardHeader>
           <CardBody className="space-y-3">
