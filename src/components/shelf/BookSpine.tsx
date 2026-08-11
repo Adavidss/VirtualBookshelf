@@ -19,11 +19,17 @@ import { clamp, cn } from "@/lib/utils";
  * in the DOM — with a hundred books on screen that is three hundred nodes saved.
  */
 
+/**
+ * Depth and cover width are proportions of the book's height, never absolute
+ * pixels. Fixed bounds here were sized for the near view, and at the far zoom
+ * they left every book 92px deep but only 43px tall — the page blocks then
+ * projected up over the boards as a row of white spikes.
+ */
 export const bookDepth = (design: SpineDesign, faceOut: boolean) =>
-  faceOut ? design.thickness : clamp(Math.round(design.height * 0.66), 92, 132);
+  faceOut ? design.thickness : Math.max(10, Math.round(design.height * 0.66));
 
 export const bookWidth = (design: SpineDesign, faceOut: boolean) =>
-  faceOut ? clamp(Math.round(design.height * 0.64), 80, 124) : design.thickness;
+  faceOut ? Math.max(12, Math.round(design.height * 0.64)) : design.thickness;
 
 /**
  * Backfaces stay visible on purpose. Shelves above the camera are seen from
@@ -45,6 +51,8 @@ interface BookSpineProps {
   lively?: boolean;
   /** Degrees of lean into the gap at the end of a loose shelf. */
   lean?: number;
+  /** How far the book tips out of the case on hover, scaled with the zoom. */
+  lift?: number;
   selected?: boolean;
   dragging?: boolean;
   onOpen?: () => void;
@@ -53,6 +61,11 @@ interface BookSpineProps {
 }
 
 const SpineArt = ({ book, design }: { book: Book; design: SpineDesign }) => {
+  // Seen from across the room the binding is a colour and nothing else. Bailing
+  // out here is also what keeps a 300-book case cheap to render: no text, no
+  // bands, no nodes at all inside the spine face.
+  if (design.thickness < 9) return null;
+
   const { title, author, fontSize, showAuthor } = fitSpineText(book, design);
   const serif = !design.uppercase;
 
@@ -213,6 +226,7 @@ export const BookSpine = memo(
     showCover = true,
     lively = true,
     lean = 0,
+    lift = 22,
     selected = false,
     dragging = false,
     onOpen,
@@ -266,6 +280,7 @@ export const BookSpine = memo(
               transformStyle: "preserve-3d",
               transformOrigin: "bottom center",
               "--book-back": `${-depth / 2}px`,
+              "--book-lift": `${lift}px`,
             } as CSSProperties
           }
         >

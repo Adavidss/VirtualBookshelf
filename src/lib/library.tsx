@@ -253,30 +253,32 @@ export const LibraryProvider = ({ children }: { children: ReactNode }) => {
     });
   }, []);
 
+  /**
+   * `toIndex` is the position the book should END UP in — an index into the
+   * shelf as it looks once the book has been lifted out of wherever it was.
+   * Defining it that way removes the off-by-one that a same-shelf move to a
+   * later slot otherwise needs, and it matches how a drop target is measured:
+   * against the books still standing on the shelf, not counting the one in hand.
+   */
   const moveBook = useCallback((bookId: string, toShelfId: string, toIndex: number) => {
     setLibrary((current) => {
-      const from = current.shelves.find((shelf) => shelf.bookIds.includes(bookId));
-      const to = current.shelves.find((shelf) => shelf.id === toShelfId);
-      if (!from || !to) return current;
+      if (!current.books[bookId]) return current;
+      if (!current.shelves.some((shelf) => shelf.id === toShelfId)) return current;
 
-      // Removing first shifts every later index down by one, so a same-shelf move
-      // to a later slot has to compensate or it lands one place short.
-      const fromIndex = from.bookIds.indexOf(bookId);
-      const adjusted = from.id === to.id && toIndex > fromIndex ? toIndex - 1 : toIndex;
+      const stripped = current.shelves.map((shelf) =>
+        shelf.bookIds.includes(bookId)
+          ? { ...shelf, bookIds: shelf.bookIds.filter((id) => id !== bookId) }
+          : shelf
+      );
 
-      const shelves = current.shelves.map((shelf) => {
-        if (shelf.id !== from.id && shelf.id !== to.id) return shelf;
-        let bookIds = shelf.bookIds;
-        if (shelf.id === from.id) bookIds = bookIds.filter((id) => id !== bookId);
-        if (shelf.id === to.id) {
-          const next = shelf.id === from.id ? bookIds : bookIds.slice();
-          const at = clamp(adjusted, 0, next.length);
-          bookIds = [...next.slice(0, at), bookId, ...next.slice(at)];
-        }
-        return { ...shelf, bookIds };
-      });
-
-      return { ...current, shelves };
+      return {
+        ...current,
+        shelves: stripped.map((shelf) => {
+          if (shelf.id !== toShelfId) return shelf;
+          const at = clamp(toIndex, 0, shelf.bookIds.length);
+          return { ...shelf, bookIds: [...shelf.bookIds.slice(0, at), bookId, ...shelf.bookIds.slice(at)] };
+        }),
+      };
     });
   }, []);
 

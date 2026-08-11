@@ -49,6 +49,12 @@ Utilities: `grain`, `lift`, `press`, `glass`, `no-scrollbar`, `skeleton`, `text-
 5. **Anything attached to the front of a board needs real z separation** (~20px). Shelves below
    the camera show their own board's top surface, which projects up across the front edge and
    will otherwise cover a name plate.
+6. **Book geometry is proportional, never absolute.** Depth and cover width are fractions of the
+   book's height. Fixed pixel bounds look fine at the near zoom and fall apart at the far one —
+   a 92px depth floor on a 43px-tall book turned every page block into a white spike above the
+   boards.
+7. **The case never scrolls sideways.** Sections pack their books into rows that fit the frame
+   (`packRows`), each row getting its own board. Seeing the whole library at once is the point.
 
 ## Components that already exist
 
@@ -66,8 +72,8 @@ Utilities: `grain`, `lift`, `press`, `glass`, `no-scrollbar`, `skeleton`, `text-
 
 @/components/shared/Page    Container, PageHeader, SectionHeader, EmptyState, useDocumentMeta
 @/components/layout/AppShell  Header, nav and footer. Never add your own.
-@/components/shelf/Bookcase   The case: scroller, frame, shelves, drag ghost, keyboard moves
-@/components/shelf/Shelf      One shelf: back panel, books, board, name plate, controls
+@/components/shelf/Bookcase   The case: frame, sections, zoom, drag ghost, keyboard moves
+@/components/shelf/Section    One heading and the rows beneath it; packRows(), caseMetrics()
 @/components/shelf/BookSpine  One book in 3D. The visual heart of the app.
 @/components/book/AddBookSheet, BookDetailSheet
 ```

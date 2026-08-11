@@ -1,13 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BookPlus, Hand, LibraryBig, Plus, Sparkles } from "lucide-react";
+import type { GroupMode, ZoomLevel } from "@/types";
 import { useLibrary } from "@/lib/library";
 import { useSettings } from "@/lib/settings";
 import { fetchStarterBooks } from "@/lib/sampleShelf";
+import { GROUP_MODES, buildSections } from "@/lib/sections";
+import { classifyGenre } from "@/lib/spine";
 import { Bookcase } from "@/components/shelf/Bookcase";
 import { AddBookSheet } from "@/components/book/AddBookSheet";
 import { BookDetailSheet } from "@/components/book/BookDetailSheet";
 import { ShelfMenuSheet } from "@/components/shelf/ShelfMenuSheet";
 import { Button } from "@/components/ui/Button";
+import { Segmented } from "@/components/ui/Segmented";
 import { useToast } from "@/components/ui/Toast";
 import { EmptyState, useDocumentMeta } from "@/components/shared/Page";
 import { pluralize } from "@/lib/utils";
@@ -15,14 +19,20 @@ import { pluralize } from "@/lib/utils";
 /** Sheets keep their contents while they animate shut. */
 const CLOSE_MS = 320;
 
+const ZOOMS: { value: ZoomLevel; label: string }[] = [
+  { value: "near", label: "Near" },
+  { value: "mid", label: "Mid" },
+  { value: "far", label: "Far" },
+];
+
 const BookcasePage = () => {
   useDocumentMeta(
     "Your bookcase",
     "A bookcase rendered in 3D. Every book you add gets a spine sized by its page count and coloured by its subject."
   );
 
-  const { shelves, books, allBooks, addShelf, addBook, moveBook } = useLibrary();
-  const { settings } = useSettings();
+  const { library, shelves, books, allBooks, addShelf, addBook, moveBook } = useLibrary();
+  const { settings, update } = useSettings();
   const { toast } = useToast();
 
   const [addShelfId, setAddShelfId] = useState<string | null>(null);
@@ -43,6 +53,14 @@ const BookcasePage = () => {
     timers.current.push(setTimeout(action, CLOSE_MS));
   };
 
+  const groupMode = settings.groupMode;
+  const editable = groupMode === "shelves";
+
+  const sections = useMemo(
+    () => buildSections(library, groupMode, (book) => classifyGenre(book.subjects)),
+    [library, groupMode]
+  );
+
   const openDetail = useCallback((bookId: string) => {
     setDetailId(bookId);
     setDetailOpen(true);
@@ -52,6 +70,12 @@ const BookcasePage = () => {
     setMenuShelfId(shelfId);
     setMenuOpen(true);
   }, []);
+
+  const setGroupMode = (mode: GroupMode) => {
+    update({ groupMode: mode });
+    // Arranging is meaningless in a derived view, so leaving shelves turns it off.
+    if (mode !== "shelves") setArrangeMode(false);
+  };
 
   const loadSample = async () => {
     setLoadingSample(true);
@@ -89,44 +113,15 @@ const BookcasePage = () => {
   const menuShelf = menuShelfId ? (shelves.find((shelf) => shelf.id === menuShelfId) ?? null) : null;
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <p className="mb-1.5 text-xs font-semibold tracking-[0.14em] text-accent uppercase">Your library</p>
-          <h1 className="font-display text-3xl tracking-tight sm:text-4xl">The bookcase</h1>
-          <p className="mt-2 text-pretty leading-relaxed text-ink-muted">
-            {empty
-              ? "Nothing on the shelves yet."
-              : `${pluralize(allBooks.length, "book")} across ${pluralize(shelves.length, "shelf", "shelves")}.`}
-          </p>
-        </div>
-
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <Button
-            variant={arrangeMode ? "accent" : "secondary"}
-            size="sm"
-            onClick={() => setArrangeMode((value) => !value)}
-            aria-pressed={arrangeMode}
-          >
-            <Hand className="size-4" />
-            {arrangeMode ? "Arranging" : "Arrange"}
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              const id = addShelf("New shelf");
-              openShelfMenu(id);
-            }}
-          >
-            <Plus className="size-4" />
-            New shelf
-          </Button>
-          <Button size="sm" onClick={() => setAddShelfId(shelves[0]?.id ?? null)}>
-            <BookPlus className="size-4" />
-            Add book
-          </Button>
-        </div>
+    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
+      <header className="mb-5">
+        <p className="mb-1.5 text-xs font-semibold tracking-[0.14em] text-accent uppercase">Your library</p>
+        <h1 className="font-display text-3xl tracking-tight sm:text-4xl">The bookcase</h1>
+        <p className="mt-2 text-pretty leading-relaxed text-ink-muted">
+          {empty
+            ? "Nothing on the shelves yet."
+            : `${pluralize(allBooks.length, "book")} across ${pluralize(sections.length, "section")}.`}
+        </p>
       </header>
 
       {empty ? (
@@ -149,8 +144,54 @@ const BookcasePage = () => {
         />
       ) : (
         <>
-          {/* Arrange mode changes what a tap does, so it needs to be visible
-              state rather than just a pressed-looking button. */}
+          <div className="mb-4 space-y-3">
+            {/* Wraps rather than scrolls: two segmented controls do not fit a
+                375px screen side by side, and a scrolled-off control is one
+                nobody finds. */}
+            <div className="flex flex-wrap items-center gap-2">
+              <Segmented
+                label="Group the bookcase by"
+                value={groupMode}
+                onChange={setGroupMode}
+                options={GROUP_MODES}
+              />
+              <Segmented label="Distance" value={settings.zoom} onChange={(zoom) => update({ zoom })} options={ZOOMS} />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {editable ? (
+                <Button
+                  variant={arrangeMode ? "accent" : "secondary"}
+                  size="sm"
+                  onClick={() => setArrangeMode((value) => !value)}
+                  aria-pressed={arrangeMode}
+                >
+                  <Hand className="size-4" />
+                  {arrangeMode ? "Arranging" : "Arrange"}
+                </Button>
+              ) : null}
+              {editable ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    const id = addShelf("New shelf");
+                    openShelfMenu(id);
+                  }}
+                >
+                  <Plus className="size-4" />
+                  {/* Icon-only on phones so the three actions share one row and
+                      the case is not pushed below the fold. */}
+                  <span className="max-sm:sr-only">New shelf</span>
+                </Button>
+              ) : null}
+              <Button size="sm" onClick={() => setAddShelfId(shelves[0]?.id ?? null)}>
+                <BookPlus className="size-4" />
+                Add book
+              </Button>
+            </div>
+          </div>
+
           {arrangeMode ? (
             <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-accent/40 bg-accent/10 px-3.5 py-2.5">
               <p className="text-sm font-medium text-ink">
@@ -165,21 +206,30 @@ const BookcasePage = () => {
 
           <div className="overflow-hidden rounded-card border border-line-strong shadow-xl">
             <Bookcase
-              shelves={shelves}
+              sections={sections}
               books={books}
+              zoom={settings.zoom}
               showCovers={settings.showCovers}
-              lively={settings.livelyShelves}
+              // Tipping books out is charming up close and noise from across the
+              // room, where the whole point is to read the shelf as a mass.
+              lively={settings.livelyShelves && settings.zoom === "near"}
               arrangeMode={arrangeMode}
+              editable={editable}
               selectedBookId={detailOpen ? detailId : null}
               onOpenBook={openDetail}
-              onAddBook={(shelfId) => setAddShelfId(shelfId)}
-              onShelfMenu={openShelfMenu}
+              onAddBook={(sectionId) => setAddShelfId(editable ? sectionId : (shelves[0]?.id ?? null))}
+              onSectionMenu={openShelfMenu}
               onMoveBook={moveBook}
             />
           </div>
 
           <p className="mt-3 text-pretty text-center text-xs leading-relaxed text-ink-muted">
-            {arrangeMode ? (
+            {!editable ? (
+              <>
+                Grouped by {groupMode === "status" ? "reading status" : "genre"}, which the books sort themselves into.
+                Switch to <strong className="font-medium text-ink-soft">Shelves</strong> to rearrange them by hand.
+              </>
+            ) : arrangeMode ? (
               "Drag a book along its shelf, or onto another one."
             ) : (
               <>

@@ -1,84 +1,90 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
-import type { Book, Shelf as ShelfModel } from "@/types";
-import { designSpine } from "@/lib/spine";
+import type { Book, ZoomLevel } from "@/types";
+import { ZOOM_SCALE } from "@/types";
+import type { Section as SectionModel } from "@/lib/sections";
+import { designSpine, type SpineDesign } from "@/lib/spine";
 import { useShelfDrag } from "@/lib/useShelfDrag";
-import { BookSpine, bookWidth } from "@/components/shelf/BookSpine";
-import { CASE_DEPTH, SHELF_PADDING, Shelf } from "@/components/shelf/Shelf";
+import { BookSpine } from "@/components/shelf/BookSpine";
+import { Section, caseMetrics } from "@/components/shelf/Section";
+import { clamp } from "@/lib/utils";
 
 const SIDE_WIDTH = 16;
 const TOP_THICKNESS = 20;
-const PLINTH_HEIGHT = 16;
-/** Room at the end of each shelf for the per-shelf controls. */
-const CONTROLS_SLACK = 104;
 
 interface BookcaseProps {
-  shelves: ShelfModel[];
+  sections: SectionModel[];
   books: Record<string, Book>;
+  zoom: ZoomLevel;
   showCovers: boolean;
   lively: boolean;
   arrangeMode: boolean;
+  editable: boolean;
   selectedBookId?: string | null;
   onOpenBook: (bookId: string) => void;
-  onAddBook: (shelfId: string) => void;
-  onShelfMenu: (shelfId: string) => void;
-  onMoveBook: (bookId: string, toShelfId: string, toIndex: number) => void;
+  onAddBook: (sectionId: string) => void;
+  onSectionMenu: (sectionId: string) => void;
+  onMoveBook: (bookId: string, toSectionId: string, toIndex: number) => void;
 }
 
+/** Scales a spine's geometry without touching the palette or the treatment. */
+const scaleDesign = (design: SpineDesign, scale: number): SpineDesign => {
+  if (scale === 1) return design;
+  const thickness = Math.max(4, Math.round(design.thickness * scale));
+  return {
+    ...design,
+    thickness,
+    height: Math.max(20, Math.round(design.height * scale)),
+    narrow: thickness < 24,
+    hairline: thickness < 18,
+  };
+};
+
 export const Bookcase = ({
-  shelves,
+  sections,
   books,
+  zoom,
   showCovers,
   lively,
   arrangeMode,
+  editable,
   selectedBookId,
   onOpenBook,
   onAddBook,
-  onShelfMenu,
+  onSectionMenu,
   onMoveBook,
 }: BookcaseProps) => {
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  const [viewportWidth, setViewportWidth] = useState(0);
+  const frameRef = useRef<HTMLDivElement>(null);
+  const [frameWidth, setFrameWidth] = useState(0);
   const [announcement, setAnnouncement] = useState("");
   const refocus = useRef<string | null>(null);
 
-  const designs = useMemo(
-    () => new Map(Object.values(books).map((book) => [book.id, designSpine(book)])),
-    [books]
-  );
+  const scale = ZOOM_SCALE[zoom];
+  const metrics = useMemo(() => caseMetrics(scale), [scale]);
 
-  const booksOf = useCallback(
-    (shelf: ShelfModel) => shelf.bookIds.map((id) => books[id]).filter(Boolean),
-    [books]
-  );
+  const designs = useMemo(() => {
+    const map = new Map<string, SpineDesign>();
+    for (const book of Object.values(books)) map.set(book.id, scaleDesign(designSpine(book), scale));
+    return map;
+  }, [books, scale]);
 
   useLayoutEffect(() => {
-    const element = scrollerRef.current;
+    const element = frameRef.current;
     if (!element) return;
-    const observer = new ResizeObserver(([entry]) => setViewportWidth(entry.contentRect.width));
+    const observer = new ResizeObserver(([entry]) => setFrameWidth(entry.contentRect.width));
     observer.observe(element);
-    setViewportWidth(element.clientWidth);
+    setFrameWidth(element.clientWidth);
     return () => observer.disconnect();
   }, []);
 
-  // The case is as wide as its fullest shelf, and never narrower than the view.
-  // CONTROLS_SLACK keeps clear space at the end of every shelf: the add and
-  // options buttons are pinned to the right of the case, and without it a nearly
-  // full shelf pushes its last books straight underneath them.
-  const caseWidth = useMemo(() => {
-    const widest = shelves.reduce((max, shelf) => {
-      const width = booksOf(shelf).reduce((total, book) => {
-        const design = designs.get(book.id);
-        return design ? total + bookWidth(design, Boolean(book.spine?.faceOut)) : total;
-      }, 0);
-      return Math.max(max, width);
-    }, 0);
-    return Math.max(viewportWidth, widest + SHELF_PADDING * 2 + CONTROLS_SLACK);
-  }, [shelves, booksOf, designs, viewportWidth]);
+  // Books wrap to fit rather than running off the side, so the case never
+  // scrolls horizontally and the whole library is reachable by scrolling down.
+  const availableWidth = Math.max(40, frameWidth - SIDE_WIDTH * 2 - metrics.padding * 2);
 
   const { drag, startDrag, registerRow, justDragged } = useShelfDrag({
     onDrop: onMoveBook,
     touchEnabled: arrangeMode,
+    enabled: editable,
   });
 
   const handleOpen = useCallback(
@@ -91,49 +97,48 @@ export const Bookcase = ({
   );
 
   const handlePointerDown = useCallback(
-    (event: PointerEvent<HTMLButtonElement>, bookId: string, shelfId: string) => {
-      startDrag(event, bookId, shelfId);
+    (event: PointerEvent<HTMLButtonElement>, bookId: string, sectionId: string) => {
+      startDrag(event, bookId, sectionId);
     },
     [startDrag]
   );
 
   /**
    * Keyboard equivalents for every drag. Alt+arrows move the focused book —
-   * without this the whole arranging feature would be mouse-only.
+   * without this the whole arranging feature would be pointer-only.
    */
   const handleKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLButtonElement>, bookId: string, shelfId: string) => {
-      if (!event.altKey) return;
+    (event: KeyboardEvent<HTMLButtonElement>, bookId: string, sectionId: string) => {
+      if (!editable || !event.altKey) return;
       const direction = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" }[event.key];
       if (!direction) return;
       event.preventDefault();
 
-      const shelfIndex = shelves.findIndex((shelf) => shelf.id === shelfId);
-      if (shelfIndex === -1) return;
-      const shelf = shelves[shelfIndex];
-      const index = shelf.bookIds.indexOf(bookId);
+      const sectionIndex = sections.findIndex((section) => section.id === sectionId);
+      if (sectionIndex === -1) return;
+      const section = sections[sectionIndex];
+      const index = section.books.findIndex((book) => book.id === bookId);
+      if (index === -1) return;
       const title = books[bookId]?.title ?? "Book";
 
       if (direction === "left" || direction === "right") {
-        const target = direction === "left" ? index - 1 : index + 2;
-        if (direction === "left" ? index === 0 : index >= shelf.bookIds.length - 1) return;
-        onMoveBook(bookId, shelfId, target);
-        setAnnouncement(
-          `${title} moved to position ${direction === "left" ? index : index + 2} of ${shelf.bookIds.length} on ${shelf.name}`
-        );
+        const to = clamp(index + (direction === "left" ? -1 : 1), 0, section.books.length - 1);
+        if (to === index) return;
+        onMoveBook(bookId, sectionId, to);
+        setAnnouncement(`${title} moved to position ${to + 1} of ${section.books.length} on ${section.name}`);
       } else {
-        const nextShelf = shelves[shelfIndex + (direction === "up" ? -1 : 1)];
-        if (!nextShelf) return;
-        onMoveBook(bookId, nextShelf.id, nextShelf.bookIds.length);
-        setAnnouncement(`${title} moved to ${nextShelf.name}`);
+        const next = sections[sectionIndex + (direction === "up" ? -1 : 1)];
+        if (!next?.editable) return;
+        onMoveBook(bookId, next.id, next.books.length);
+        setAnnouncement(`${title} moved to ${next.name}`);
       }
 
       refocus.current = bookId;
     },
-    [books, onMoveBook, shelves]
+    [books, editable, onMoveBook, sections]
   );
 
-  // Moving a book across shelves remounts its button, which drops focus.
+  // Moving a book across sections remounts its button, which drops focus.
   useEffect(() => {
     if (!refocus.current) return;
     const id = refocus.current;
@@ -141,7 +146,7 @@ export const Bookcase = ({
     requestAnimationFrame(() => {
       document.querySelector<HTMLButtonElement>(`[data-book-id="${id}"]`)?.focus();
     });
-  }, [shelves]);
+  }, [sections]);
 
   const draggedBook = drag ? books[drag.bookId] : undefined;
   const draggedDesign = draggedBook ? designs.get(draggedBook.id) : undefined;
@@ -149,24 +154,13 @@ export const Bookcase = ({
   return (
     <>
       <div
-        ref={scrollerRef}
-        className="no-scrollbar overflow-x-auto overflow-y-hidden overscroll-x-contain"
-        style={{ perspective: "2400px", perspectiveOrigin: "50% 42%" }}
+        ref={frameRef}
+        className="relative overflow-hidden"
+        style={{ perspective: `${Math.round(2400 * Math.max(scale, 0.55))}px`, perspectiveOrigin: "50% 42%" }}
       >
-        <div
-          className="relative mx-auto"
-          style={{
-            width: caseWidth,
-            transformStyle: "preserve-3d",
-            // Leaves room for the top plank and the depth of the case behind it.
-            paddingTop: TOP_THICKNESS,
-          }}
-        >
+        <div className="relative" style={{ transformStyle: "preserve-3d", paddingTop: TOP_THICKNESS }}>
           {/* Top plank of the case. */}
-          <div
-            className="absolute inset-x-0 top-0"
-            style={{ height: TOP_THICKNESS, transformStyle: "preserve-3d" }}
-          >
+          <div className="absolute inset-x-0 top-0" style={{ height: TOP_THICKNESS, transformStyle: "preserve-3d" }}>
             <div
               className="wood absolute"
               style={{ top: "50%", left: "50%", width: "100%", height: TOP_THICKNESS, transform: "translate(-50%, -50%)" }}
@@ -178,7 +172,7 @@ export const Bookcase = ({
                 top: "50%",
                 left: "50%",
                 width: "100%",
-                height: CASE_DEPTH,
+                height: metrics.depth,
                 transform: `translate(-50%, -50%) rotateX(-90deg) translateZ(${TOP_THICKNESS / 2}px)`,
                 backgroundColor: "var(--wood-edge)",
                 // rotateX(-90deg) swings the top edge forward, so 0% is the
@@ -188,41 +182,30 @@ export const Bookcase = ({
             />
           </div>
 
-          {shelves.map((shelf) => (
-            <Shelf
-              key={shelf.id}
-              shelf={shelf}
-              books={booksOf(shelf)}
-              designs={designs}
-              caseWidth={caseWidth}
-              showCovers={showCovers}
-              lively={lively}
-              arrangeMode={arrangeMode}
-              selectedBookId={selectedBookId}
-              drag={drag}
-              registerRow={registerRow}
-              onOpenBook={handleOpen}
-              onBookPointerDown={handlePointerDown}
-              onBookKeyDown={handleKeyDown}
-              onAddBook={onAddBook}
-              onShelfMenu={onShelfMenu}
-            />
-          ))}
-
-          {/*
-            The plinth the case stands on. Structural as well as decorative: the
-            bottom shelf's board runs flush to the end of the case, so without a
-            base its brass name plate is clipped by the container's rounded edge.
-          */}
-          <div className="relative" style={{ height: PLINTH_HEIGHT, transformStyle: "preserve-3d" }}>
-            <div
-              className="wood absolute inset-0"
-              style={{ filter: "brightness(0.82)" }}
-            />
-            <div className="absolute inset-x-0 top-0 h-px bg-black/40" />
+          <div style={{ marginLeft: SIDE_WIDTH, marginRight: SIDE_WIDTH, transformStyle: "preserve-3d" }}>
+            {sections.map((section) => (
+              <Section
+                key={section.id}
+                section={section}
+                designs={designs}
+                metrics={metrics}
+                availableWidth={availableWidth}
+                showCovers={showCovers}
+                lively={lively}
+                arrangeMode={arrangeMode}
+                selectedBookId={selectedBookId}
+                drag={drag}
+                registerRow={registerRow}
+                onOpenBook={handleOpen}
+                onBookPointerDown={handlePointerDown}
+                onBookKeyDown={handleKeyDown}
+                onAddBook={onAddBook}
+                onSectionMenu={onSectionMenu}
+              />
+            ))}
           </div>
 
-          {/* Side panels, standing in the padding either side of the books. */}
+          {/* Side panels, standing either side of the books. */}
           {(["left", "right"] as const).map((side) => (
             <div
               key={side}
@@ -240,7 +223,7 @@ export const Bookcase = ({
                 className="absolute top-0 bottom-0"
                 style={{
                   left: "50%",
-                  width: CASE_DEPTH,
+                  width: metrics.depth,
                   transform: `translateX(-50%) rotateY(${side === "left" ? 90 : -90}deg) translateZ(${SIDE_WIDTH / 2}px)`,
                   backgroundColor: "var(--wood-edge)",
                   backgroundImage: `linear-gradient(${side === "left" ? 90 : 270}deg, rgb(0 0 0 / 0.5), rgb(0 0 0 / 0.12))`,
@@ -270,6 +253,7 @@ export const Bookcase = ({
                   faceOut={draggedBook.spine?.faceOut}
                   showCover={showCovers}
                   lively={false}
+                  lift={metrics.lift}
                 />
               </div>
             </div>,

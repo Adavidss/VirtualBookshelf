@@ -10,7 +10,6 @@ import { useToast } from "@/components/ui/Toast";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { Field, Select, Textarea } from "@/components/ui/Field";
-import { Segmented } from "@/components/ui/Segmented";
 import { Sheet } from "@/components/ui/Sheet";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { cn, formatDate, pluralize } from "@/lib/utils";
@@ -173,15 +172,23 @@ const BookDetail = ({ book, onClose }: { book: Book; onClose: () => void }) => {
       ) : null}
 
       <div className="mt-6 space-y-4 border-t border-line pt-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="text-sm font-medium text-ink-soft">Reading status</span>
-          <Segmented
-            label="Reading status"
-            value={book.status}
-            onChange={(status: ReadingStatus) => updateBook(book.id, { status })}
-            options={READING_STATUSES}
-          />
-        </div>
+        {/* A select, not a segmented control: "Did not finish" and "Want to
+            read" are too long to sit in a row of four on a phone. */}
+        <Field label="Reading status" hint="Drives the Status grouping on the bookcase.">
+          {(id) => (
+            <Select
+              id={id}
+              value={book.status}
+              onChange={(event) => updateBook(book.id, { status: event.target.value as ReadingStatus })}
+            >
+              {READING_STATUSES.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-sm font-medium text-ink-soft">Your rating</span>

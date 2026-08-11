@@ -226,8 +226,9 @@ const BookRow = ({
         <span className="mt-1.5 flex flex-wrap items-center gap-1">
           <Chip tone="outline">{genreLabel(design.genre)}</Chip>
           {shelfName ? <Chip>{shelfName}</Chip> : null}
-          {book.status === "read" ? <Chip tone="moss">Read</Chip> : null}
+          {book.status === "read" ? <Chip tone="moss">Completed</Chip> : null}
           {book.status === "reading" ? <Chip tone="brass">Reading</Chip> : null}
+          {book.status === "dnf" ? <Chip tone="clay">Unfinished</Chip> : null}
         </span>
       </span>
     </button>

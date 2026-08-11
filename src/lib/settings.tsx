@@ -7,6 +7,8 @@ const DEFAULTS: Settings = {
   theme: "system",
   showCovers: true,
   livelyShelves: true,
+  groupMode: "shelves",
+  zoom: "near",
 };
 
 const read = (): Settings => {

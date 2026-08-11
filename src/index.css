@@ -346,7 +346,7 @@
 
 .book-lively:hover .book-box,
 .book-lively:focus-visible .book-box {
-  transform: translateZ(var(--book-back, 0)) translateZ(22px) rotateX(-7deg);
+  transform: translateZ(var(--book-back, 0)) translateZ(var(--book-lift, 22px)) rotateX(-7deg);
 }
 
 /* Wood grain, drawn with repeating gradients rather than an image so it

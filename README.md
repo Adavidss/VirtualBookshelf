@@ -13,6 +13,13 @@ Live at **[kidsdc.org/VirtualBookshelf](https://www.kidsdc.org/VirtualBookshelf/
   (spine, page block, board edge) in a shared 3D space. Spine text is real text —
   selectable, searchable, screen-readable, and sharp at any zoom.
 - **Every spine is drawn, not photographed.** See [the spine generator](src/lib/spine.ts).
+- **Stand back from it.** Near · Mid · Far scales the whole case. At Far a
+  340-book library fits on a single phone screen — the shelf read as a mass of
+  colour rather than a list.
+- **Three ways to group it.** *Shelves* are yours to arrange by hand. *Status*
+  and *Genre* are derived views the books sort themselves into, so they are
+  read-only: a book is in Completed because it is marked completed, not because
+  it was filed there.
 - **Named shelves you arrange.** Drag a book along a shelf or onto another one.
   Books tip out when you point at them, and lean into the gap at the end of a
   loose shelf.
