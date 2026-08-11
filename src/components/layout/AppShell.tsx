@@ -27,7 +27,9 @@ const NAV = [
  * twice.
  */
 export const AppShell = () => (
-  <div className="grain flex min-h-dvh flex-col">
+  // The bottom padding lives here rather than on <main> so the footer clears
+  // the fixed tab bar too.
+  <div className="grain flex min-h-dvh flex-col pb-[calc(4.25rem+env(safe-area-inset-bottom))] sm:pb-0">
     <a
       href="#main"
       className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-[110] focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2 focus:shadow-lg"
@@ -65,11 +67,7 @@ export const AppShell = () => (
       </div>
     </header>
 
-    <main
-      id="main"
-      // Clears the fixed tab bar plus the home indicator beneath it.
-      className="flex-1 pb-[calc(4.25rem+env(safe-area-inset-bottom))] sm:pb-0"
-    >
+    <main id="main" className="flex-1">
       <Suspense fallback={<PageFallback />}>
         <Outlet />
       </Suspense>
