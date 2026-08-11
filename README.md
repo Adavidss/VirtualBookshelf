@@ -41,8 +41,14 @@ every device.
 | Thickness | Median page count across editions, on a square-root curve |
 | Height | The format its genre implies, plus a hashed jitter |
 | Colour | Genre, classified from the subject list; hue varies within the genre's range |
-| Binding style | Hashed: plain, banded, ruled, label, blocked, or crest |
+| Binding style | Hashed, from ten treatments — including `hubs` (the raised bands of a sewn binding), `morocco` (a contrasting tooled leather label), `triband` and `deco` |
+| Ornament | Hashed: a diamond, ring, lozenge or triple-dot device at the tail |
+| Foil | Dark bindings get metallic gilt; pale ones a deeper tone of themselves, because foil on pale cloth just looks muddy |
 | Texture | Hashed: cloth, leather, or paper |
+
+Every spine also carries the shading of a rounded spine and darker head and tail
+caps. That shading does most of the work — a real spine is a section of a
+cylinder, and without it a shelf reads as a bar chart.
 | Type size | Fitted to the spine — shrunk to fit before anything is truncated |
 
 Genre classification matches **whole words**, not substrings. This matters more

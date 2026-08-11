@@ -1,7 +1,7 @@
 import { memo, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import type { Book } from "@/types";
 import { coverUrl } from "@/lib/openLibrary";
-import { fitSpineText, textureLayer, type SpineDesign } from "@/lib/spine";
+import { decorFill, fitSpineText, spineSurface, type SpineDesign } from "@/lib/spine";
 import { clamp, cn } from "@/lib/utils";
 
 /**
@@ -60,6 +60,81 @@ interface BookSpineProps {
   onKeyDown?: (event: KeyboardEvent<HTMLButtonElement>) => void;
 }
 
+/** A stamped rule. Inset from the edges, because a spine's decoration is. */
+const Rule = ({ design, weight = 1.5, inset = "12%" }: { design: SpineDesign; weight?: number; inset?: string }) => (
+  <div className="w-full shrink-0" style={{ paddingLeft: inset, paddingRight: inset }}>
+    <div style={{ height: weight, background: decorFill(design), borderRadius: weight / 2 }} />
+  </div>
+);
+
+/**
+ * A small stamped device. Kept abstract on purpose — a spine ornament is
+ * decoration, but a volume number or a publisher's name would be a claim about
+ * the book, and this app does not invent those.
+ */
+const Ornament = ({ design, size }: { design: SpineDesign; size: number }) => {
+  const fill = decorFill(design);
+  const stroke = Math.max(1, Math.round(size * 0.14));
+
+  // Outlines are drawn as a filled shape with a smaller shape of the binding
+  // colour on top. `border-image` cannot take a plain colour and `mask-image`
+  // is patchy, and both fail by rendering nothing at all — which on a 10px
+  // ornament is impossible to notice in review.
+  const inner: CSSProperties = {
+    position: "absolute",
+    inset: stroke,
+    background: design.base,
+  };
+
+  switch (design.ornament) {
+    case "ring":
+      return (
+        <div className="relative shrink-0 rounded-full" style={{ width: size, height: size, background: fill }}>
+          <div style={{ ...inner, borderRadius: "50%" }} />
+        </div>
+      );
+    case "dots":
+      return (
+        <div className="flex shrink-0 flex-col items-center" style={{ gap: Math.max(1, size * 0.22) }}>
+          {[0, 1, 2].map((index) => (
+            <div key={index} style={{ width: size * 0.34, height: size * 0.34, borderRadius: "50%", background: fill }} />
+          ))}
+        </div>
+      );
+    case "lozenge":
+      return <div className="shrink-0 rotate-45" style={{ width: size * 0.8, height: size * 0.8, background: fill }} />;
+    case "diamond":
+    default:
+      return (
+        <div className="relative shrink-0 rotate-45" style={{ width: size, height: size, background: fill }}>
+          <div style={inner} />
+        </div>
+      );
+  }
+};
+
+/** The raised bands of a sewn binding, running across the spine. */
+const Hubs = ({ design }: { design: SpineDesign }) => {
+  const band = Math.max(3, Math.round(design.height * 0.035));
+  return (
+    <>
+      {[0.14, 0.86].map((position) => (
+        <div
+          key={position}
+          className="pointer-events-none absolute inset-x-0"
+          style={{
+            top: `${position * 100}%`,
+            height: band,
+            transform: "translateY(-50%)",
+            background: `linear-gradient(180deg, rgb(255 255 255 / 0.22), rgb(0 0 0 / 0.1) 45%, rgb(0 0 0 / 0.42))`,
+            boxShadow: "0 1px 0 rgb(255 255 255 / 0.12), 0 -1px 2px rgb(0 0 0 / 0.35)",
+          }}
+        />
+      ))}
+    </>
+  );
+};
+
 const SpineArt = ({ book, design }: { book: Book; design: SpineDesign }) => {
   // Seen from across the room the binding is a colour and nothing else. Bailing
   // out here is also what keeps a 300-book case cheap to render: no text, no
@@ -68,6 +143,7 @@ const SpineArt = ({ book, design }: { book: Book; design: SpineDesign }) => {
 
   const { title, author, fontSize, showAuthor } = fitSpineText(book, design);
   const serif = !design.uppercase;
+  const ornamentSize = Math.max(4, Math.min(design.thickness * 0.3, 11));
 
   const text: CSSProperties = {
     writingMode: "vertical-rl",
@@ -85,92 +161,113 @@ const SpineArt = ({ book, design }: { book: Book; design: SpineDesign }) => {
     textOverflow: "ellipsis",
   };
 
-  // Too narrow for type — the binding is drawn, but nothing is set on it.
+  // Too narrow for type — the binding is finished, but nothing is set on it.
   if (design.hairline) {
     return (
       <div className="flex h-full flex-col justify-between py-2">
-        <div style={{ height: 2, background: design.accent, opacity: 0.75 }} />
-        <div style={{ height: 2, background: design.accent, opacity: 0.75 }} />
+        <Rule design={design} weight={1.5} inset="18%" />
+        <Rule design={design} weight={1.5} inset="18%" />
       </div>
     );
   }
 
+  const { style } = design;
+  // Stamped type sits slightly into the binding.
+  const stamped: CSSProperties = { ...text, textShadow: `0 1px 0 rgb(0 0 0 / ${design.gilt ? 0.5 : 0.25})` };
+
+  const titlePanel: CSSProperties | undefined =
+    style === "label"
+      ? {
+          background: `color-mix(in oklab, ${design.ink} 12%, ${design.base})`,
+          borderTop: `1px solid ${design.accent}`,
+          borderBottom: `1px solid ${design.accent}`,
+          padding: "6px 0",
+        }
+      : style === "morocco"
+        ? {
+            // A contrasting leather label, glued on and tooled with a border.
+            background: `color-mix(in oklab, black 34%, ${design.base})`,
+            outline: `1px solid ${design.accent}`,
+            outlineOffset: -3,
+            borderRadius: 2,
+            padding: "8px 0",
+            boxShadow: "inset 0 1px 3px rgb(0 0 0 / 0.45)",
+          }
+        : style === "triband"
+          ? { background: `color-mix(in oklab, white 82%, ${design.base})`, padding: "6px 0" }
+          : undefined;
+
+  const titleInk = style === "triband" ? "oklch(0.25 0.03 80)" : design.ink;
+
   return (
-    <div className="flex h-full flex-col items-center py-2">
+    <div className="relative flex h-full flex-col items-center py-2">
+      {style === "hubs" ? <Hubs design={design} /> : null}
+
       {/* Head of the spine */}
-      {design.style === "banded" ? (
-        <div className="w-full shrink-0" style={{ height: "13%", background: design.accent, opacity: 0.9 }} />
-      ) : null}
-      {design.style === "ruled" || design.style === "crest" ? (
-        <div className="w-full shrink-0 px-1">
-          <div style={{ height: 1.5, background: design.accent, opacity: 0.85 }} />
-        </div>
-      ) : null}
-      {design.style === "crest" ? (
+      {style === "banded" || style === "triband" ? (
         <div
-          className="mt-2 shrink-0 rotate-45"
-          style={{
-            width: Math.max(4, design.thickness * 0.26),
-            height: Math.max(4, design.thickness * 0.26),
-            border: `1.5px solid ${design.accent}`,
-          }}
+          className="w-full shrink-0"
+          style={{ height: style === "triband" ? "16%" : "13%", background: design.accent, opacity: 0.92 }}
         />
       ) : null}
+      {style === "ruled" || style === "crest" || style === "morocco" ? <Rule design={design} /> : null}
+      {style === "deco" ? (
+        <div className="flex w-full shrink-0 flex-col items-center gap-[2px] px-[15%]">
+          <div style={{ height: 2, width: "100%", background: decorFill(design) }} />
+          <div style={{ height: 1, width: "60%", background: decorFill(design) }} />
+        </div>
+      ) : null}
+      {style === "crest" ? <Ornament design={design} size={ornamentSize} /> : null}
 
       {/* Title */}
       <div
         className={cn(
           "flex min-h-0 flex-1 items-center justify-center overflow-hidden",
-          design.style === "label" && "my-2 w-full"
+          (style === "label" || style === "morocco" || style === "triband") && "my-2 w-full"
         )}
-        style={
-          design.style === "label"
-            ? {
-                background: `color-mix(in oklab, ${design.ink} 12%, ${design.base})`,
-                borderTop: `1px solid ${design.accent}`,
-                borderBottom: `1px solid ${design.accent}`,
-                padding: "6px 0",
-              }
-            : undefined
-        }
+        style={titlePanel}
       >
-        <span style={text}>{title}</span>
+        <span style={{ ...stamped, color: titleInk }}>{title}</span>
       </div>
 
       {/* Foot of the spine */}
-      {design.style === "blocked" ? (
+      {style === "blocked" ? (
         <div
           className="flex w-full shrink-0 items-center justify-center"
-          style={{ height: "26%", background: design.accent }}
+          style={{ height: "30%", background: design.accent }}
         >
           {author && !design.narrow ? (
-            <span
-              style={{
-                ...text,
-                color: `color-mix(in oklab, ${design.base} 82%, black)`,
-                fontSize: fontSize * 0.82,
-              }}
-            >
-              {author}
-            </span>
+            <span style={{ ...text, color: design.blockInk, fontSize: fontSize * 0.72 }}>{author}</span>
           ) : null}
         </div>
       ) : null}
 
-      {design.style === "banded" ? (
-        <div className="w-full shrink-0" style={{ height: "13%", background: design.accent, opacity: 0.9 }} />
+      {style === "banded" || style === "triband" ? (
+        <div
+          className="w-full shrink-0"
+          style={{ height: style === "triband" ? "16%" : "13%", background: design.accent, opacity: 0.92 }}
+        />
       ) : null}
 
-      {(design.style === "ruled" || design.style === "crest") && (
-        <div className="w-full shrink-0 px-1">
-          <div style={{ height: 1.5, background: design.accent, opacity: 0.85 }} />
+      {style === "ruled" || style === "crest" || style === "morocco" ? <Rule design={design} /> : null}
+      {style === "deco" ? (
+        <div className="flex w-full shrink-0 flex-col items-center gap-[2px] px-[15%]">
+          <div style={{ height: 1, width: "60%", background: decorFill(design) }} />
+          <div style={{ height: 2, width: "100%", background: decorFill(design) }} />
         </div>
-      )}
+      ) : null}
 
-      {design.style !== "blocked" && showAuthor ? (
-        <span className="mt-1.5 shrink-0" style={{ ...text, fontSize: fontSize * 0.78, opacity: 0.75 }}>
+      {showAuthor && style !== "blocked" ? (
+        <span className="mt-1.5 shrink-0" style={{ ...stamped, fontSize: fontSize * 0.78, opacity: 0.78 }}>
           {author}
         </span>
+      ) : null}
+
+      {/* A device at the tail, where a publisher's colophon would sit. */}
+      {!design.narrow && (style === "plain" || style === "ruled" || style === "hubs" || style === "morocco") ? (
+        <div className="mt-1.5 shrink-0 opacity-90">
+          <Ornament design={design} size={ornamentSize * 0.8} />
+        </div>
       ) : null}
     </div>
   );
@@ -292,7 +389,7 @@ export const BookSpine = memo(
               height,
               transform: `translate(-50%, -50%) translateZ(${depth / 2}px)`,
               background: design.base,
-              backgroundImage: textureLayer(design),
+              backgroundImage: spineSurface(design),
               // Edges darken where the neighbouring books press against them.
               boxShadow:
                 "inset 2px 0 5px -3px rgb(0 0 0 / 0.55), inset -2px 0 5px -3px rgb(0 0 0 / 0.55), inset 0 -8px 10px -8px rgb(0 0 0 / 0.5)",
@@ -328,7 +425,7 @@ export const BookSpine = memo(
               transform: `translate(-50%, -50%) rotateY(90deg) translateZ(${width / 2}px)`,
               background: faceOut ? design.base : design.paper,
               backgroundImage: faceOut
-                ? textureLayer(design)
+                ? spineSurface(design)
                 : "repeating-linear-gradient(180deg, rgb(0 0 0 / 0.14) 0 0.5px, transparent 0.5px 2.5px)",
               boxShadow: "inset 6px 0 12px -8px rgb(0 0 0 / 0.6)",
             }}

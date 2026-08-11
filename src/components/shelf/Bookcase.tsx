@@ -177,7 +177,15 @@ export const Bookcase = ({
       <div
         ref={frameRef}
         className="relative overflow-hidden"
-        style={{ perspective: `${Math.round(2400 * Math.max(scale, 0.55))}px`, perspectiveOrigin: "50% 42%" }}
+        style={{
+          perspective: `${Math.round(2400 * Math.max(scale, 0.55))}px`,
+          perspectiveOrigin: "50% 42%",
+          // The inside of the case. Sections do not tile the frame edge to edge
+          // — the label rails and the gaps between rows leave slivers — and
+          // without this the page shows through them. In dark mode that passed
+          // for shadow; against a cream page it was a white frame round the books.
+          backgroundColor: "var(--wood-back)",
+        }}
       >
         <div className="relative" style={{ transformStyle: "preserve-3d", paddingTop: TOP_THICKNESS }}>
           {/* Top plank of the case. */}

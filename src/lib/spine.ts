@@ -34,9 +34,40 @@ export type Genre =
   | "fiction"
   | "unknown";
 
-export type SpineStyle = "plain" | "banded" | "ruled" | "label" | "blocked" | "crest";
+/**
+ * Binding treatments, borrowed from how spines are actually finished:
+ * `hubs` are the raised bands of a sewn leather binding, `morocco` the
+ * contrasting leather title label glued between them, `triband` the horizontal
+ * three-part paperback livery, `deco` a chevron device at head and foot.
+ */
+export type SpineStyle =
+  | "plain"
+  | "banded"
+  | "ruled"
+  | "label"
+  | "blocked"
+  | "crest"
+  | "hubs"
+  | "triband"
+  | "morocco"
+  | "deco";
 
-const SPINE_STYLES: SpineStyle[] = ["plain", "banded", "ruled", "label", "blocked", "crest"];
+const SPINE_STYLES: SpineStyle[] = [
+  "plain",
+  "banded",
+  "ruled",
+  "label",
+  "blocked",
+  "crest",
+  "hubs",
+  "triband",
+  "morocco",
+  "deco",
+];
+
+export type Ornament = "diamond" | "ring" | "dots" | "lozenge";
+
+const ORNAMENTS: Ornament[] = ["diamond", "ring", "dots", "lozenge"];
 
 interface GenreRule {
   genre: Genre;
@@ -328,7 +359,12 @@ export interface SpineDesign {
   shade: string;
   ink: string;
   accent: string;
+  /** Legible ink for type set ON the accent, which is a different problem. */
+  blockInk: string;
   style: SpineStyle;
+  ornament: Ornament;
+  /** Decoration is stamped metallic foil rather than a tone of the binding. */
+  gilt: boolean;
   texture: "cloth" | "leather" | "paper";
   uppercase: boolean;
   fontWeight: number;
@@ -369,6 +405,7 @@ export const designSpine = (book: Book): SpineDesign => {
   const rStyle = (hash >>> 21) % SPINE_STYLES.length;
   const rTexture = (hash >>> 24) % 3;
   const rType = (hash >>> 26) % 4;
+  const rOrnament = (hash >>> 11) % ORNAMENTS.length;
 
   const genre = classifyGenre(book.subjects);
   const rule = RULE_BY_GENRE.get(genre) ?? UNKNOWN_RULE;
@@ -399,7 +436,12 @@ export const designSpine = (book: Book): SpineDesign => {
   const dark = lightness < 0.58;
   const ink = dark ? oklch(0.94, 0.02, hue) : oklch(0.22, 0.035, hue);
   // Gilt on dark bindings, a deeper tone of the base on pale ones.
-  const accent = dark ? oklch(0.78, 0.11, 88) : oklch(clamp(lightness - 0.24, 0.2, 0.9), chroma * 0.9, hue);
+  const accentLightness = dark ? 0.78 : clamp(lightness - 0.24, 0.2, 0.9);
+  const accent = dark ? oklch(0.78, 0.11, 88) : oklch(accentLightness, chroma * 0.9, hue);
+  // Contrast against the ACCENT, not the binding: a foot block is its own
+  // surface, and inking it from the base left pale bindings with a washed-out
+  // author line that all but vanished.
+  const blockInk = accentLightness > 0.58 ? oklch(0.2, 0.035, hue) : oklch(0.95, 0.02, hue);
 
   return {
     thickness,
@@ -409,7 +451,12 @@ export const designSpine = (book: Book): SpineDesign => {
     shade: oklch(clamp(lightness - 0.09, 0.08, 0.95), chroma, hue),
     ink,
     accent,
+    blockInk,
     style,
+    ornament: ORNAMENTS[rOrnament],
+    // Foil reads as foil against a dark binding; on a pale cloth it just looks
+    // muddy, so those get a deeper tone of their own colour instead.
+    gilt: dark,
     texture: (["cloth", "leather", "paper"] as const)[rTexture],
     uppercase: rType < 2,
     fontWeight: rType === 3 ? 600 : 500,
@@ -435,8 +482,10 @@ const titleSpace = (design: SpineDesign, authorFont: number, withAuthor: boolean
 
   switch (design.style) {
     case "banded":
-    case "blocked":
       space -= design.height * 0.26;
+      break;
+    case "blocked":
+      space -= design.height * 0.3;
       break;
     case "ruled":
       space -= 11;
@@ -446,6 +495,20 @@ const titleSpace = (design: SpineDesign, authorFont: number, withAuthor: boolean
       break;
     case "label":
       space -= 28;
+      break;
+    case "triband":
+      space -= design.height * 0.36;
+      break;
+    case "hubs":
+      // The raised bands sit at the head and tail, so the type is inset clear
+      // of them rather than printed over them.
+      space -= design.height * 0.3;
+      break;
+    case "morocco":
+      space -= 26;
+      break;
+    case "deco":
+      space -= 22;
       break;
     default:
       break;
@@ -508,6 +571,33 @@ export const fitSpineText = (book: Book, design: SpineDesign): SpineText => {
 
   return { title, author, fontSize: Math.round(fontSize * 10) / 10, showAuthor };
 };
+
+/**
+ * Metallic foil, or a deeper tone of the binding when foil would not read.
+ * Used as a `background` on rules, bands and ornaments so they catch light
+ * across their height the way stamped gold does.
+ */
+export const decorFill = (design: SpineDesign) =>
+  design.gilt
+    ? "linear-gradient(180deg, oklch(0.93 0.07 94), oklch(0.75 0.13 84) 42%, oklch(0.88 0.1 90) 68%, oklch(0.67 0.11 80))"
+    : design.accent;
+
+/**
+ * The whole spine surface: texture, the shading that makes it read as a rounded
+ * spine rather than a flat rectangle, and the darker head and tail caps.
+ *
+ * The curvature is what does most of the work. A real spine is a cylinder
+ * section, so it is brightest just off the left edge and falls away to both
+ * sides; without it a shelf looks like a bar chart.
+ */
+export const spineSurface = (design: SpineDesign) =>
+  [
+    // Head and tail caps.
+    "linear-gradient(180deg, rgb(0 0 0 / 0.5) 0 2px, transparent 2px calc(100% - 2px), rgb(0 0 0 / 0.55) calc(100% - 2px))",
+    // Curvature.
+    "linear-gradient(90deg, rgb(0 0 0 / 0.42) 0%, rgb(255 255 255 / 0.13) 20%, rgb(255 255 255 / 0.05) 48%, rgb(0 0 0 / 0.22) 78%, rgb(0 0 0 / 0.5) 100%)",
+    textureLayer(design),
+  ].join(", ");
 
 /** The CSS background for a binding texture, layered under the style treatment. */
 export const textureLayer = (design: SpineDesign) => {
