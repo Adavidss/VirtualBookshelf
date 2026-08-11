@@ -17,6 +17,47 @@ export interface NewBookInput {
   status?: ReadingStatus;
 }
 
+export interface IncomingBook extends NewBookInput {
+  goodreadsId?: string;
+  isbn?: string;
+  rating?: number;
+  notes?: string;
+  addedAt?: string;
+  /** Shelf to file it under if it turns out to be new. Created if missing. */
+  shelfName: string;
+}
+
+export interface MergeResult {
+  added: number;
+  updated: number;
+  shelvesCreated: number;
+  /** Ids of every book the merge touched, for the enrichment pass to follow. */
+  touched: string[];
+}
+
+/** Last-resort identity for books with no id and no ISBN on either side. */
+const titleKey = (title: string, author?: string) =>
+  `${title} ${author ?? ""}`.toLowerCase().replace(/[^a-z0-9]+/g, "");
+
+/**
+ * Shelf names that mean the same thing, so an import lands on the shelf already
+ * standing there instead of building a synonym beside it. Without this, a first
+ * Goodreads import into a fresh library leaves "To read" empty next to a new
+ * "Want to read" — two shelves, one idea.
+ */
+const SHELF_ALIASES: string[][] = [
+  ["want to read", "to read", "toread", "to be read", "tbr", "wishlist"],
+  ["completed", "read", "finished", "done"],
+  ["reading now", "currently reading", "reading", "in progress"],
+  ["did not finish", "dnf", "abandoned", "unfinished", "gave up"],
+];
+
+const shelfKey = (name: string) => {
+  const plain = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
+  const group = SHELF_ALIASES.find((names) => names.includes(plain));
+  return group ? group[0] : plain;
+};
+
 const emptyLibrary = (): Library => ({
   version: 1,
   shelves: [
@@ -102,6 +143,10 @@ interface LibraryContextValue {
   removeBook: (id: string) => void;
   moveBook: (bookId: string, toShelfId: string, toIndex: number) => void;
 
+  /** Folds an imported list in, updating matches rather than duplicating them. */
+  mergeBooks: (incoming: IncomingBook[]) => MergeResult;
+  /** Applies many partial updates in one pass; used by the enrichment sweep. */
+  patchBooks: (patches: { id: string; patch: Partial<Book> }[]) => void;
   replaceLibrary: (next: unknown) => void;
   resetLibrary: () => void;
 
@@ -340,6 +385,130 @@ export const LibraryProvider = ({ children }: { children: ReactNode }) => {
     });
   }, []);
 
+  /**
+   * Folds an imported list into the library instead of appending it.
+   *
+   * Re-importing a Goodreads export is what stands in for syncing, so running
+   * it twice has to be safe: a book already here is updated in place, never
+   * duplicated. Status, rating and notes come from Goodreads because that is
+   * where the reader maintains them. Everything else only fills gaps, and shelf
+   * position is never touched — a book someone arranged by hand stays put.
+   */
+  const mergeBooks = useCallback((incoming: IncomingBook[]): MergeResult => {
+    const result: MergeResult = { added: 0, updated: 0, shelvesCreated: 0, touched: [] };
+
+    setLibrary((current) => {
+      // Reset first: React invokes this updater twice in development, and
+      // counters that accumulate across both would report double.
+      result.added = 0;
+      result.updated = 0;
+      result.shelvesCreated = 0;
+      result.touched = [];
+
+      const books = { ...current.books };
+      const shelves = current.shelves.map((shelf) => ({ ...shelf, bookIds: shelf.bookIds.slice() }));
+
+      const byGoodreads = new Map<string, string>();
+      const byIsbn = new Map<string, string>();
+      const byWork = new Map<string, string>();
+      const byTitle = new Map<string, string>();
+
+      for (const book of Object.values(books)) {
+        if (book.goodreadsId) byGoodreads.set(book.goodreadsId, book.id);
+        if (book.isbn) byIsbn.set(book.isbn, book.id);
+        if (book.workKey) byWork.set(book.workKey, book.id);
+        byTitle.set(titleKey(book.title, book.authors[0]), book.id);
+      }
+
+      const shelfByName = new Map(shelves.map((shelf) => [shelfKey(shelf.name), shelf]));
+      const ensureShelf = (name: string) => {
+        const key = shelfKey(name);
+        const existing = shelfByName.get(key);
+        if (existing) return existing;
+        const shelf = { id: uid(), name: name.trim() || "Imported", bookIds: [] as string[] };
+        shelves.push(shelf);
+        shelfByName.set(key, shelf);
+        result.shelvesCreated += 1;
+        return shelf;
+      };
+
+      for (const item of incoming) {
+        const match =
+          (item.goodreadsId && byGoodreads.get(item.goodreadsId)) ||
+          (item.isbn && byIsbn.get(item.isbn)) ||
+          (item.workKey && byWork.get(item.workKey)) ||
+          byTitle.get(titleKey(item.title, item.authors?.[0]));
+
+        if (match && books[match]) {
+          const previous = books[match];
+          books[match] = {
+            ...previous,
+            status: item.status ?? previous.status,
+            rating: item.rating ?? previous.rating,
+            notes: item.notes ?? previous.notes,
+            goodreadsId: item.goodreadsId ?? previous.goodreadsId,
+            isbn: item.isbn ?? previous.isbn,
+            pageCount: previous.pageCount ?? item.pageCount,
+            firstPublishYear: previous.firstPublishYear ?? item.firstPublishYear,
+            authors: previous.authors.length > 0 ? previous.authors : (item.authors ?? []),
+          };
+          result.updated += 1;
+          result.touched.push(match);
+          continue;
+        }
+
+        const id = uid();
+        books[id] = {
+          id,
+          workKey: item.workKey,
+          goodreadsId: item.goodreadsId,
+          isbn: item.isbn,
+          title: item.title,
+          subtitle: item.subtitle,
+          authors: item.authors ?? [],
+          firstPublishYear: item.firstPublishYear,
+          pageCount: item.pageCount,
+          coverId: item.coverId,
+          subjects: item.subjects ?? [],
+          status: item.status ?? "unread",
+          rating: item.rating,
+          notes: item.notes,
+          addedAt: item.addedAt ?? new Date().toISOString(),
+        };
+
+        ensureShelf(item.shelfName).bookIds.push(id);
+
+        // Register immediately so duplicates *within one file* also collapse.
+        if (item.goodreadsId) byGoodreads.set(item.goodreadsId, id);
+        if (item.isbn) byIsbn.set(item.isbn, id);
+        if (item.workKey) byWork.set(item.workKey, id);
+        byTitle.set(titleKey(item.title, item.authors?.[0]), id);
+
+        result.added += 1;
+        result.touched.push(id);
+      }
+
+      return { ...current, shelves, books };
+    });
+
+    return result;
+  }, []);
+
+  const patchBooks = useCallback((patches: { id: string; patch: Partial<Book> }[]) => {
+    if (patches.length === 0) return;
+    setLibrary((current) => {
+      const books = { ...current.books };
+      let changed = false;
+      for (const { id, patch } of patches) {
+        const book = books[id];
+        if (!book) continue;
+        books[id] = { ...book, ...patch, id };
+        changed = true;
+      }
+      return changed ? { ...current, books } : current;
+    });
+  }, []);
+
   const replaceLibrary = useCallback((next: unknown) => setLibrary(sanitize(next)), []);
   const resetLibrary = useCallback(() => setLibrary(emptyLibrary()), []);
 
@@ -362,6 +531,8 @@ export const LibraryProvider = ({ children }: { children: ReactNode }) => {
       updateBook,
       removeBook,
       moveBook,
+      mergeBooks,
+      patchBooks,
       replaceLibrary,
       resetLibrary,
       recovered,
@@ -384,6 +555,8 @@ export const LibraryProvider = ({ children }: { children: ReactNode }) => {
       updateBook,
       removeBook,
       moveBook,
+      mergeBooks,
+      patchBooks,
       replaceLibrary,
       resetLibrary,
     ]

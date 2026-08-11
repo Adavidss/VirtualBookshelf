@@ -96,11 +96,19 @@ Utilities: `grain`, `lift`, `press`, `glass`, `no-scrollbar`, `skeleton`, `text-
 @/lib/openLibrary  searchBooks, fetchWork, coverUrl, workUrl
 @/lib/useShelfDrag useShelfDrag({ onDrop, touchEnabled })
 @/lib/backup       exportJson, exportCsv, readJsonFile
+@/lib/csv          parseCsv, parseCsvRows, unwrapCsvValue — RFC4180, not split(",")
+@/lib/goodreads    parseGoodreadsCsv, summarize, prettyShelfName
+@/lib/enrich       enrichFromOpenLibrary — batched ISBN lookup, guarded title fallback
 @/lib/utils        cn, clamp, mapRange, hashString, seededRandom, uid, pluralize, formatDate, …
 ```
 
 `useLibrary` sanitises on load **and on import** — a hand-edited backup file is exactly as
 untrusted as corrupt storage. There is always at least one shelf, and no book is ever orphaned.
+
+`mergeBooks` is the import path and must stay idempotent: running the same file twice adds
+nothing the second time. It matches on Goodreads id → ISBN → work key → title+author, updates
+in place, and never moves a book that is already shelved. Its counters are reset inside the
+updater because React invokes that updater twice in development.
 
 ## Rules that matter
 

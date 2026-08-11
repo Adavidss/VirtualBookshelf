@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { BookPlus, Hand, LibraryBig, Plus, ShieldAlert, Sparkles, X } from "lucide-react";
+import { BookPlus, Hand, LibraryBig, Plus, ShieldAlert, Sparkles, Upload, X } from "lucide-react";
 import type { GroupMode, ZoomLevel } from "@/types";
 import { useLibrary } from "@/lib/library";
 import { useSettings } from "@/lib/settings";
@@ -10,6 +10,7 @@ import { GROUP_MODES, buildSections } from "@/lib/sections";
 import { classifyGenre } from "@/lib/spine";
 import { Bookcase } from "@/components/shelf/Bookcase";
 import { AddBookSheet } from "@/components/book/AddBookSheet";
+import { ImportGoodreadsSheet } from "@/components/book/ImportGoodreadsSheet";
 import { BookDetailSheet } from "@/components/book/BookDetailSheet";
 import { ShelfMenuSheet } from "@/components/shelf/ShelfMenuSheet";
 import { Button } from "@/components/ui/Button";
@@ -72,6 +73,7 @@ const BookcasePage = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [arrangeMode, setArrangeMode] = useState(false);
   const [loadingSample, setLoadingSample] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [nudgeDismissed, setNudgeDismissed] = useState(false);
 
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -171,7 +173,11 @@ const BookcasePage = () => {
                 <BookPlus className="size-4" />
                 Add your first book
               </Button>
-              <Button variant="secondary" loading={loadingSample} onClick={loadSample}>
+              <Button variant="secondary" onClick={() => setImportOpen(true)}>
+                <Upload className="size-4" />
+                Import from Goodreads
+              </Button>
+              <Button variant="subtle" loading={loadingSample} onClick={loadSample}>
                 {loadingSample ? null : <Sparkles className="size-4" />}
                 Fill a starter shelf
               </Button>
@@ -319,6 +325,8 @@ const BookcasePage = () => {
           </p>
         </>
       )}
+
+      <ImportGoodreadsSheet open={importOpen} onClose={() => setImportOpen(false)} />
 
       <AddBookSheet
         open={addShelfId !== null}

@@ -18,6 +18,13 @@ export interface Book {
   id: string;
   /** Open Library work key, e.g. "/works/OL59863W". Absent for manual entries. */
   workKey?: string;
+  /**
+   * Kept so a later Goodreads export can be matched against this book instead
+   * of importing a second copy of it. Goodreads has no API to sync against, so
+   * re-importing the export is the sync.
+   */
+  goodreadsId?: string;
+  isbn?: string;
   title: string;
   subtitle?: string;
   authors: string[];

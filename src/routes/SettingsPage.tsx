@@ -10,6 +10,7 @@ import { Segmented } from "@/components/ui/Segmented";
 import { Switch } from "@/components/ui/Switch";
 import { useToast } from "@/components/ui/Toast";
 import { BackupCard } from "@/components/shared/BackupCard";
+import { ImportGoodreadsSheet } from "@/components/book/ImportGoodreadsSheet";
 import { Container, PageHeader, useDocumentMeta } from "@/components/shared/Page";
 import { pluralize } from "@/lib/utils";
 
@@ -22,6 +23,7 @@ const SettingsPage = () => {
 
   const fileInput = useRef<HTMLInputElement>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
 
   const importFile = async (file: File) => {
     try {
@@ -74,6 +76,23 @@ const SettingsPage = () => {
         </Card>
 
         <BackupCard />
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Goodreads</CardTitle>
+            <CardDescription>
+              Bring across your shelves, ratings, reviews and read dates. Goodreads retired its public API in 2020, so
+              nothing can connect to your account directly — but re-importing a fresh export updates what is already
+              here rather than duplicating it, which is as close to syncing as Goodreads allows.
+            </CardDescription>
+          </CardHeader>
+          <CardBody>
+            <Button variant="secondary" size="sm" onClick={() => setImportOpen(true)}>
+              <Upload className="size-4" />
+              Import from Goodreads
+            </Button>
+          </CardBody>
+        </Card>
 
         <Card>
           <CardHeader>
@@ -173,6 +192,8 @@ const SettingsPage = () => {
           </CardBody>
         </Card>
       </div>
+
+      <ImportGoodreadsSheet open={importOpen} onClose={() => setImportOpen(false)} />
     </Container>
   );
 };

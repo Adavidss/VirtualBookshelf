@@ -78,6 +78,27 @@ once when a real library has never been backed up.
 A deliberate Reset leaves the storage key present but empty, which is what stops
 auto-recovery from undoing it.
 
+## Goodreads
+
+Goodreads retired its public API in December 2020 and issues no new keys, so
+nothing can connect to a Goodreads account directly. The library export is the
+supported route, and it carries more than the API ever did: shelves, ratings,
+review text, page counts and read dates.
+
+**Import** — Goodreads → My Books → Import and export → Export Library, then
+feed that CSV to Settings → Goodreads.
+
+**"Sync"** — export again whenever and import again. Books already here are
+matched on their Goodreads id, then ISBN, then title and author, and are
+updated in place. Nothing is duplicated, and a book you arranged by hand stays
+exactly where you put it.
+
+What the export lacks is **subjects**, which is what colours a spine — so
+without help an imported library is a wall of randomly hued books. The import
+therefore offers to enrich from Open Library: ISBNs go through the Books API in
+batches of 40, and anything without one falls back to a title search that only
+accepts a result whose title actually agrees with the book asked for.
+
 ## Running it
 
 ```bash
